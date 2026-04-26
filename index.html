@@ -1,0 +1,2542 @@
+<!doctype html>
+<html lang="nb">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LK20 Årsplanlegger — Demo</title>
+<style>
+  /* ============================================================
+     LK20 Årsplanlegger — Live demo (single file, localStorage)
+     Brand colors og layout matcher prosjektdokumentene.
+     ============================================================ */
+
+  :root {
+    --primary: #1A3D5C;
+    --primary-light: #2E75B6;
+    --primary-bg: #F5F8FB;
+    --border: #D6E4F0;
+    --border-strong: #B8CFE0;
+    --body: #1A1A1A;
+    --muted: #5A6B7A;
+    --white: #FFFFFF;
+    --bg: #FAFBFD;
+
+    --nor-bg: #EBF5FB;
+    --nor-border: #6BAEE0;
+    --nor-text: #1F4E78;
+    --nat-bg: #EAFAF1;
+    --nat-border: #6FCB9F;
+    --nat-text: #1F6E45;
+    --saf-bg: #FEF9E7;
+    --saf-border: #D4B66B;
+    --saf-text: #7A5C00;
+    --eng-bg: #F5EEF8;
+    --eng-border: #B695C9;
+    --eng-text: #5B2A7A;
+
+    --ai-bg: #F0EEFF;
+    --ai-border: #8B7FD9;
+    --ai-text: #3F2E8E;
+
+    --grey: #E0E0E0;
+    --yellow: #FFF2CC;
+    --yellow-border: #E0BD3F;
+    --green: #C6EFCE;
+    --green-border: #5FB373;
+
+    --warn-bg: #FFF4E6;
+    --warn-border: #E89B3F;
+    --warn-text: #8C4F00;
+
+    --shadow-sm: 0 1px 2px rgba(26,61,92,.06), 0 1px 3px rgba(26,61,92,.05);
+    --shadow-md: 0 4px 12px rgba(26,61,92,.08), 0 2px 6px rgba(26,61,92,.05);
+    --shadow-lg: 0 12px 32px rgba(26,61,92,.12), 0 6px 12px rgba(26,61,92,.08);
+
+    --radius-sm: 4px;
+    --radius: 8px;
+    --radius-lg: 12px;
+  }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; height: 100%; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+    color: var(--body);
+    background: var(--bg);
+    font-size: 14px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  button { font-family: inherit; font-size: inherit; cursor: pointer; }
+  input, textarea, select { font-family: inherit; font-size: inherit; }
+
+  /* ===== Top bar ===== */
+  .topbar {
+    display: flex; align-items: center; justify-content: space-between;
+    background: var(--primary); color: white;
+    padding: 12px 24px;
+    box-shadow: var(--shadow-sm);
+    position: sticky; top: 0; z-index: 30;
+  }
+  .topbar-left { display: flex; align-items: center; gap: 16px; }
+  .brand { font-weight: 700; font-size: 16px; letter-spacing: .2px; }
+  .brand-tag { font-size: 11px; opacity: .75; padding: 2px 8px; border: 1px solid rgba(255,255,255,.3); border-radius: 999px; }
+  .topbar-right { display: flex; align-items: center; gap: 12px; }
+  .topbar-info { font-size: 12px; opacity: .85; }
+  .topbar-info b { font-weight: 600; opacity: 1; }
+  .badge-standalone {
+    font-size: 10.5px; padding: 3px 8px; border-radius: 4px;
+    background: rgba(255,255,255,.12); color: rgba(255,255,255,.95);
+    border: 1px solid rgba(255,255,255,.2);
+  }
+  .topbar-btn {
+    background: rgba(255,255,255,.1); color: white; border: 1px solid rgba(255,255,255,.2);
+    padding: 6px 12px; border-radius: var(--radius-sm); font-size: 12.5px;
+    transition: background .15s;
+  }
+  .topbar-btn:hover { background: rgba(255,255,255,.18); }
+  .topbar-btn.danger { background: rgba(255,180,180,.1); border-color: rgba(255,180,180,.25); }
+
+  /* ===== Tab nav under topbar ===== */
+  .tabs {
+    display: flex; gap: 4px;
+    background: white; border-bottom: 1px solid var(--border);
+    padding: 0 24px;
+    position: sticky; top: 53px; z-index: 25;
+  }
+  .tab {
+    padding: 12px 18px; font-size: 14px; font-weight: 500; color: var(--muted);
+    background: transparent; border: none; border-bottom: 3px solid transparent;
+    margin-bottom: -1px;
+  }
+  .tab.active { color: var(--primary); border-bottom-color: var(--primary-light); font-weight: 600; }
+  .tab:hover:not(.active) { color: var(--primary); }
+
+  /* ===== Layout: main + resource panel ===== */
+  .layout {
+    display: grid;
+    grid-template-columns: 1fr 320px;
+    min-height: calc(100vh - 102px);
+  }
+  .layout.no-rp { grid-template-columns: 1fr; }
+  @media (max-width: 1100px) {
+    .layout { grid-template-columns: 1fr; }
+    .resource-panel { display: none; }
+  }
+  .main { padding: 24px; min-width: 0; }
+
+  /* ===== Persona picker ===== */
+  .persona-page {
+    min-height: calc(100vh - 53px);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    padding: 40px 24px;
+    background: linear-gradient(180deg, #F5F8FB 0%, #E8F0F8 100%);
+  }
+  .persona-page h1 {
+    color: var(--primary); margin: 0 0 8px; font-size: 32px; font-weight: 700; text-align: center;
+  }
+  .persona-page .lead {
+    color: var(--muted); font-size: 16px; text-align: center; max-width: 600px; margin-bottom: 36px;
+  }
+  .persona-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 20px; max-width: 1000px; width: 100%;
+  }
+  .persona-card {
+    background: white; border-radius: var(--radius-lg); padding: 24px;
+    box-shadow: var(--shadow-md); border: 2px solid transparent;
+    cursor: pointer; transition: transform .15s, box-shadow .15s, border-color .15s;
+    display: flex; flex-direction: column; gap: 12px;
+    text-align: left;
+  }
+  .persona-card:hover { transform: translateY(-4px); box-shadow: var(--shadow-lg); border-color: var(--primary-light); }
+  .persona-card .avatar {
+    width: 56px; height: 56px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 22px; font-weight: 700; color: white;
+  }
+  .persona-card h3 { margin: 0; color: var(--primary); font-size: 18px; font-weight: 600; }
+  .persona-card .role { color: var(--muted); font-size: 13px; margin-top: -8px; }
+  .persona-card p { margin: 8px 0 0; color: var(--body); font-size: 13.5px; line-height: 1.5; }
+  .persona-card .chips { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+  .persona-card .cta {
+    margin-top: 14px; color: var(--primary-light); font-weight: 600; font-size: 13px;
+  }
+  .persona-card .cta::after { content: " →"; }
+
+  .persona-footer {
+    margin-top: 32px; color: var(--muted); font-size: 12.5px; text-align: center;
+    max-width: 700px; line-height: 1.6;
+  }
+
+  /* ===== Wizard ===== */
+  .wizard {
+    max-width: 720px; margin: 32px auto; background: white; border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-md); overflow: hidden;
+  }
+  .wizard-header {
+    background: var(--primary); color: white; padding: 20px 28px;
+  }
+  .wizard-header h2 { margin: 0 0 4px; font-size: 20px; font-weight: 600; }
+  .wizard-header .step-info { font-size: 13px; opacity: .8; }
+  .wizard-steps {
+    display: flex; gap: 0; padding: 18px 28px 0; background: white;
+    border-bottom: 1px solid var(--border);
+  }
+  .wizard-step {
+    flex: 1; padding-bottom: 14px; border-bottom: 3px solid var(--border);
+    margin-bottom: -1px; font-size: 12px; color: var(--muted); font-weight: 500;
+    display: flex; flex-direction: column; gap: 2px;
+  }
+  .wizard-step.active { color: var(--primary); border-bottom-color: var(--primary-light); font-weight: 600; }
+  .wizard-step.done { color: var(--primary-light); border-bottom-color: var(--primary-light); }
+  .wizard-step .step-num { font-size: 10.5px; opacity: .7; letter-spacing: .5px; text-transform: uppercase; }
+  .wizard-body { padding: 28px; }
+  .wizard-body h3 { margin: 0 0 4px; color: var(--primary); font-size: 17px; font-weight: 600; }
+  .wizard-body .help { color: var(--muted); font-size: 13px; margin: 0 0 20px; }
+  .wizard-footer {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 16px 28px; background: #FAFBFD; border-top: 1px solid var(--border);
+  }
+
+  /* ===== Forms ===== */
+  .field { margin-bottom: 14px; }
+  .field label {
+    display: block; font-size: 13px; font-weight: 600; color: var(--primary); margin-bottom: 5px;
+  }
+  .field input[type=text],
+  .field input[type=number],
+  .field select,
+  .field textarea {
+    width: 100%; padding: 9px 12px; border: 1px solid var(--border-strong); border-radius: var(--radius-sm);
+    background: white; color: var(--body); transition: border-color .15s;
+  }
+  .field input:focus, .field textarea:focus, .field select:focus {
+    outline: none; border-color: var(--primary-light); box-shadow: 0 0 0 3px rgba(46,117,182,.15);
+  }
+  .field textarea { resize: vertical; min-height: 70px; line-height: 1.5; }
+  .field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+
+  /* ===== Buttons ===== */
+  .btn {
+    background: var(--primary); color: white; border: none; padding: 9px 18px;
+    border-radius: var(--radius-sm); font-weight: 500; transition: background .15s;
+  }
+  .btn:hover { background: #143049; }
+  .btn:disabled { background: #B0B8C0; cursor: not-allowed; }
+  .btn-ghost {
+    background: transparent; color: var(--primary); border: 1px solid var(--border-strong);
+  }
+  .btn-ghost:hover { background: var(--primary-bg); }
+  .btn-ai {
+    background: white; color: var(--ai-text); border: 1px solid var(--ai-border);
+    padding: 5px 10px; border-radius: var(--radius-sm); font-size: 12px; font-weight: 500;
+    display: inline-flex; align-items: center; gap: 4px;
+  }
+  .btn-ai:hover { background: var(--ai-bg); }
+  .btn-sm { padding: 5px 10px; font-size: 12px; }
+  .btn-link {
+    background: none; border: none; color: var(--primary-light); padding: 0; text-decoration: underline;
+    font-size: 12px;
+  }
+
+  /* ===== Subject chips ===== */
+  .chip {
+    display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px;
+    border-radius: 4px; font-size: 11.5px; font-weight: 600;
+    border: 1px solid transparent;
+  }
+  .chip.NOR { background: var(--nor-bg); color: var(--nor-text); border-color: var(--nor-border); }
+  .chip.NAT { background: var(--nat-bg); color: var(--nat-text); border-color: var(--nat-border); }
+  .chip.SAF { background: var(--saf-bg); color: var(--saf-text); border-color: var(--saf-border); }
+  .chip.ENG { background: var(--eng-bg); color: var(--eng-text); border-color: var(--eng-border); }
+  .chip.theme {
+    background: white; color: var(--primary); border-color: var(--border-strong); font-weight: 500;
+  }
+
+  /* ===== Subject selectors ===== */
+  .subject-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-top: 10px; }
+  .subject-card {
+    padding: 14px; border-radius: var(--radius); cursor: pointer; transition: all .15s;
+    border: 2px solid var(--border); background: white;
+    display: flex; align-items: center; gap: 10px;
+  }
+  .subject-card.NOR { border-color: var(--nor-border); }
+  .subject-card.NAT { border-color: var(--nat-border); }
+  .subject-card.SAF { border-color: var(--saf-border); }
+  .subject-card.ENG { border-color: var(--eng-border); }
+  .subject-card.selected.NOR { background: var(--nor-bg); }
+  .subject-card.selected.NAT { background: var(--nat-bg); }
+  .subject-card.selected.SAF { background: var(--saf-bg); }
+  .subject-card.selected.ENG { background: var(--eng-bg); }
+  .subject-card .check {
+    width: 22px; height: 22px; border-radius: 50%;
+    border: 2px solid #ccc; background: white; display: flex; align-items: center; justify-content: center;
+    color: white; font-size: 13px; transition: all .15s;
+  }
+  .subject-card.selected .check { background: var(--primary); border-color: var(--primary); }
+  .subject-card .name { font-weight: 600; color: var(--primary); }
+  .subject-card .meta { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+
+  /* ===== Tema cards (wizard step 3) ===== */
+  .tema-card {
+    border: 1px solid var(--border); border-radius: var(--radius); padding: 14px;
+    margin-bottom: 10px; background: white; position: relative;
+  }
+  .tema-card .field { margin-bottom: 10px; }
+  .tema-card .field-row { gap: 10px; }
+  .tema-card .remove {
+    position: absolute; top: 10px; right: 10px;
+    background: transparent; border: none; color: var(--muted); cursor: pointer; padding: 4px;
+  }
+  .tema-card .remove:hover { color: #c62828; }
+  .add-tema-btn {
+    width: 100%; padding: 12px; background: white; border: 1.5px dashed var(--border-strong);
+    color: var(--primary); border-radius: var(--radius); font-weight: 500;
+  }
+  .add-tema-btn:hover { background: var(--primary-bg); border-color: var(--primary-light); }
+
+  /* ===== Year plan table ===== */
+  .toolbar {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 16px; gap: 12px; flex-wrap: wrap;
+  }
+  .toolbar h2 {
+    margin: 0; color: var(--primary); font-size: 22px; font-weight: 700;
+  }
+  .toolbar .meta { color: var(--muted); font-size: 13px; }
+
+  .plan-table {
+    background: white; border-radius: var(--radius); border: 1px solid var(--border);
+    overflow: hidden; box-shadow: var(--shadow-sm);
+  }
+  .plan-row {
+    display: grid;
+    grid-template-columns: 80px 1.6fr 2.2fr 1.4fr 100px 30px;
+    gap: 0; padding: 0; align-items: stretch;
+    border-bottom: 1px solid var(--border);
+    transition: background .12s;
+    cursor: pointer;
+  }
+  .plan-row:last-child { border-bottom: none; }
+  .plan-row:hover:not(.header) { background: #F8FAFC; }
+  .plan-row > div { padding: 12px 14px; display: flex; flex-direction: column; gap: 4px; justify-content: center; }
+  .plan-row.header {
+    background: #F5F8FB; font-weight: 600; font-size: 11.5px;
+    color: var(--muted); letter-spacing: .4px; text-transform: uppercase;
+    cursor: default;
+  }
+  .plan-row.header > div { padding: 11px 14px; }
+  .plan-row .uker { font-weight: 600; color: var(--primary); }
+  .plan-row .tema-title { font-weight: 600; color: var(--body); }
+  .plan-row .theme-tag { font-size: 11px; color: var(--muted); }
+  .plan-row .goals { display: flex; gap: 4px; flex-wrap: wrap; }
+  .plan-row .vurdering-text { font-size: 12.5px; color: var(--muted); line-height: 1.4; }
+  .status-pill {
+    display: inline-block; padding: 3px 8px; border-radius: 999px; font-size: 11px; font-weight: 600;
+    text-align: center;
+  }
+  .status-pill.planned { background: #ECEFF1; color: #455A64; }
+  .status-pill.active { background: var(--yellow); color: #7A5C00; }
+  .status-pill.done { background: var(--green); color: #1F6E45; }
+  .plan-row .arrow { color: var(--muted); justify-content: center; align-items: center; flex-direction: row; padding: 0 14px; }
+
+  /* ===== Active warning banner ===== */
+  .warning-banner {
+    background: var(--warn-bg); border: 1px solid var(--warn-border);
+    border-left: 5px solid var(--warn-border);
+    border-radius: var(--radius); padding: 14px 16px;
+    margin-bottom: 16px;
+    display: flex; align-items: center; gap: 14px;
+  }
+  .warning-banner .ico {
+    font-size: 22px; flex-shrink: 0;
+  }
+  .warning-banner .body { flex: 1; }
+  .warning-banner .title { font-weight: 700; color: var(--warn-text); margin-bottom: 2px; }
+  .warning-banner .desc { font-size: 13px; color: #6B4500; }
+  .warning-banner button { flex-shrink: 0; }
+
+  /* ===== Goal tracker ===== */
+  .goal-section {
+    background: white; border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 18px; margin-bottom: 16px; box-shadow: var(--shadow-sm);
+  }
+  .goal-section h3 {
+    margin: 0 0 4px; font-size: 16px; color: var(--primary);
+    display: flex; align-items: center; gap: 10px;
+  }
+  .goal-section .stat-row {
+    display: flex; gap: 14px; margin: 10px 0 14px; font-size: 12.5px;
+    color: var(--muted);
+  }
+  .goal-section .stat-row b { color: var(--primary); font-weight: 700; }
+  .goal-grid {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+    gap: 8px;
+  }
+  .goal-card {
+    background: white; border: 1px solid var(--border); border-radius: var(--radius-sm);
+    padding: 8px 10px; display: flex; align-items: flex-start; gap: 10px;
+    transition: background .12s;
+    cursor: pointer;
+  }
+  .goal-card:hover { background: #F8FAFC; }
+  .goal-dot {
+    width: 14px; height: 14px; border-radius: 50%; flex-shrink: 0;
+    background: var(--grey); border: 1.5px solid #C0C0C0;
+    margin-top: 2px;
+    cursor: pointer;
+  }
+  .goal-dot.yellow { background: var(--yellow); border-color: var(--yellow-border); }
+  .goal-dot.green { background: var(--green); border-color: var(--green-border); }
+  .goal-text { font-size: 12px; line-height: 1.45; }
+  .goal-text .id { font-weight: 700; color: var(--primary); }
+  .goal-text .label { color: var(--body); }
+  .goal-card .periods { font-size: 11px; color: var(--muted); margin-top: 3px; }
+
+  .legend { display: flex; gap: 14px; font-size: 12px; color: var(--muted); align-items: center; flex-wrap: wrap; }
+  .legend .item { display: inline-flex; align-items: center; gap: 6px; }
+  .legend .legend-dot { width: 12px; height: 12px; border-radius: 50%; background: var(--grey); border: 1.5px solid #C0C0C0; }
+  .legend .legend-dot.yellow { background: var(--yellow); border-color: var(--yellow-border); }
+  .legend .legend-dot.green { background: var(--green); border-color: var(--green-border); }
+
+  /* ===== Resource panel (right) ===== */
+  .resource-panel {
+    background: #F5F8FB; border-left: 1px solid var(--border);
+    display: flex; flex-direction: column;
+    height: calc(100vh - 102px);
+    position: sticky; top: 102px;
+    overflow: hidden;
+  }
+  .rp-tabs { display: flex; background: white; border-bottom: 1px solid var(--border); }
+  .rp-tab {
+    flex: 1; padding: 11px 6px; font-size: 12px; font-weight: 500; color: var(--muted);
+    background: transparent; border: none; border-bottom: 3px solid transparent;
+    margin-bottom: -1px;
+  }
+  .rp-tab.active { color: var(--primary); border-bottom-color: var(--primary-light); font-weight: 600; background: #F5F8FB; }
+  .rp-content { flex: 1; overflow-y: auto; padding: 14px; }
+  .rp-list { display: flex; flex-direction: column; gap: 8px; }
+  .rp-card {
+    background: white; border: 1px solid var(--border); border-radius: var(--radius-sm);
+    padding: 10px 12px; cursor: pointer; transition: border-color .12s;
+  }
+  .rp-card:hover { border-color: var(--primary-light); }
+  .rp-card .title { font-weight: 600; font-size: 13px; color: var(--primary); }
+  .rp-card .meta { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+
+  /* ===== AI chat ===== */
+  .chat {
+    display: flex; flex-direction: column; height: 100%;
+  }
+  .chat-messages {
+    flex: 1; overflow-y: auto; padding: 12px 14px;
+    display: flex; flex-direction: column; gap: 10px;
+  }
+  .chat-bubble {
+    max-width: 92%; padding: 9px 12px; border-radius: 12px; font-size: 13px; line-height: 1.45;
+  }
+  .chat-bubble.user { background: var(--primary); color: white; align-self: flex-end; border-bottom-right-radius: 4px; }
+  .chat-bubble.ai { background: var(--ai-bg); color: var(--body); align-self: flex-start; border-bottom-left-radius: 4px; border: 1px solid var(--ai-border); }
+  .chat-bubble.ai::before { content: "✦ AI "; font-weight: 700; color: var(--ai-text); font-size: 11px; }
+  .chat-input-row {
+    display: flex; gap: 6px; padding: 10px; background: white; border-top: 1px solid var(--border);
+  }
+  .chat-input-row input { flex: 1; padding: 8px 10px; border: 1px solid var(--border-strong); border-radius: 4px; }
+  .chat-suggestions {
+    padding: 0 14px 10px; display: flex; flex-direction: column; gap: 6px;
+  }
+  .chat-suggestions .label { font-size: 11px; color: var(--muted); margin-top: 4px; }
+  .chat-suggestion {
+    text-align: left; background: white; border: 1px solid var(--border); border-radius: 4px;
+    padding: 7px 10px; font-size: 12px; color: var(--primary); transition: all .12s;
+  }
+  .chat-suggestion:hover { background: var(--primary-bg); border-color: var(--primary-light); }
+
+  /* ===== Detail drawer ===== */
+  .scrim {
+    position: fixed; inset: 0; background: rgba(20, 30, 50, .35);
+    z-index: 40; opacity: 0; pointer-events: none; transition: opacity .2s;
+  }
+  .scrim.open { opacity: 1; pointer-events: all; }
+
+  .drawer {
+    position: fixed; top: 0; right: 0; bottom: 0;
+    width: 720px; max-width: 100vw; background: white;
+    z-index: 50; transform: translateX(100%); transition: transform .25s ease-out;
+    display: flex; flex-direction: column;
+    box-shadow: -8px 0 32px rgba(20, 30, 50, .15);
+  }
+  .drawer.open { transform: translateX(0); }
+  .drawer-header {
+    background: var(--primary); color: white; padding: 18px 24px;
+    display: flex; justify-content: space-between; align-items: center;
+    flex-shrink: 0;
+  }
+  .drawer-header h2 { margin: 0; font-size: 17px; font-weight: 600; }
+  .drawer-header .uker-info { font-size: 12.5px; opacity: .85; margin-top: 3px; }
+  .drawer-close {
+    background: rgba(255,255,255,.15); color: white; border: none;
+    width: 32px; height: 32px; border-radius: 50%; font-size: 18px;
+  }
+  .drawer-body { flex: 1; overflow-y: auto; padding: 18px 24px; }
+
+  .field-with-ai { position: relative; margin-bottom: 16px; }
+  .field-with-ai > label {
+    display: flex; align-items: center; justify-content: space-between;
+    font-weight: 600; color: var(--primary); margin-bottom: 6px;
+  }
+  .field-with-ai .ai-suggestion {
+    margin-top: 8px; background: var(--ai-bg); border: 1px solid var(--ai-border);
+    border-radius: var(--radius-sm); padding: 12px;
+    animation: slideIn .2s ease-out;
+  }
+  .field-with-ai .ai-suggestion .ai-label {
+    font-size: 11px; font-weight: 700; color: var(--ai-text); text-transform: uppercase; letter-spacing: .3px;
+    margin-bottom: 6px;
+  }
+  .field-with-ai .ai-suggestion .ai-text {
+    color: var(--body); font-size: 13.5px; line-height: 1.55; margin-bottom: 10px;
+    white-space: pre-wrap;
+  }
+  .field-with-ai .ai-suggestion .ai-actions { display: flex; gap: 6px; }
+  @keyframes slideIn { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: translateY(0); } }
+
+  /* ===== Goal selector inside drawer ===== */
+  .goal-search {
+    width: 100%; padding: 8px 12px; border: 1px solid var(--border-strong); border-radius: 4px;
+    margin-bottom: 8px;
+  }
+  .selected-goals {
+    display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 10px;
+    min-height: 28px;
+  }
+  .selected-goal {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 4px 8px; border-radius: 4px; font-size: 11.5px; font-weight: 500;
+    border: 1px solid transparent;
+  }
+  .selected-goal.NOR { background: var(--nor-bg); color: var(--nor-text); border-color: var(--nor-border); }
+  .selected-goal.NAT { background: var(--nat-bg); color: var(--nat-text); border-color: var(--nat-border); }
+  .selected-goal.SAF { background: var(--saf-bg); color: var(--saf-text); border-color: var(--saf-border); }
+  .selected-goal.ENG { background: var(--eng-bg); color: var(--eng-text); border-color: var(--eng-border); }
+  .selected-goal .x { background: none; border: none; padding: 0; cursor: pointer; opacity: .6; font-size: 13px; line-height: 1; }
+  .selected-goal .x:hover { opacity: 1; }
+
+  .goal-list {
+    max-height: 180px; overflow-y: auto;
+    border: 1px solid var(--border); border-radius: 4px; background: #FAFBFD;
+  }
+  .goal-item {
+    padding: 7px 10px; display: flex; gap: 10px; align-items: flex-start;
+    border-bottom: 1px solid var(--border); cursor: pointer; transition: background .1s;
+    font-size: 12.5px;
+  }
+  .goal-item:last-child { border-bottom: none; }
+  .goal-item:hover { background: white; }
+  .goal-item.checked { background: white; }
+  .goal-item input { margin-top: 2px; }
+
+  /* ===== Tverrfaglig panel (the differentiator!) ===== */
+  .cross-panel {
+    background: linear-gradient(135deg, var(--ai-bg), #E8E5FF);
+    border: 1px solid var(--ai-border); border-radius: var(--radius);
+    padding: 16px; margin-bottom: 18px;
+  }
+  .cross-panel-header {
+    display: flex; align-items: center; gap: 8px; margin-bottom: 4px;
+  }
+  .cross-panel-header h4 { margin: 0; color: var(--ai-text); font-size: 14px; font-weight: 700; }
+  .cross-panel-header .badge {
+    font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: 3px;
+    background: var(--ai-text); color: white; letter-spacing: .3px;
+  }
+  .cross-panel .desc {
+    font-size: 12.5px; color: #4A3D8E; margin: 0 0 12px; line-height: 1.5;
+  }
+  .cross-suggestions { display: flex; flex-direction: column; gap: 8px; }
+  .cross-suggestion {
+    background: white; border: 1px solid var(--ai-border); border-radius: 6px;
+    padding: 10px 12px; display: flex; gap: 10px; align-items: center;
+  }
+  .cross-suggestion .reason {
+    flex: 1; font-size: 12.5px; line-height: 1.45; color: var(--body);
+  }
+  .cross-suggestion .reason .why { color: var(--muted); font-size: 11.5px; margin-top: 3px; font-style: italic; }
+  .cross-suggestion .add-btn {
+    background: var(--ai-text); color: white; border: none; padding: 6px 12px;
+    border-radius: 4px; font-size: 11.5px; font-weight: 600; flex-shrink: 0;
+  }
+  .cross-suggestion .add-btn:hover { background: #2D1F7A; }
+  .cross-suggestion .add-btn.added { background: var(--green-border); cursor: default; }
+
+  /* ===== Toast / notice ===== */
+  .toast {
+    position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%);
+    background: var(--primary); color: white; padding: 10px 20px; border-radius: 8px;
+    box-shadow: var(--shadow-lg); font-size: 13.5px; z-index: 100;
+    opacity: 0; pointer-events: none; transition: all .25s; max-width: 80vw;
+  }
+  .toast.show { opacity: 1; transform: translate(-50%, -8px); }
+
+  /* ===== Demo helper styles ===== */
+  .demo-note {
+    background: #FFF9C4; border: 1px solid #E0BD3F; border-left: 4px solid #E0BD3F;
+    padding: 8px 12px; border-radius: 4px; font-size: 12px; color: #7A5C00;
+    margin: 12px 0;
+  }
+  .empty-state {
+    text-align: center; padding: 60px 24px; color: var(--muted);
+  }
+  .empty-state h3 { color: var(--primary); margin: 0 0 8px; }
+
+  /* tiny helpers */
+  .row-flex { display: flex; gap: 8px; align-items: center; }
+  .grow { flex: 1; }
+  .muted { color: var(--muted); }
+  .small { font-size: 12px; }
+  .mt-2 { margin-top: 8px; } .mt-3 { margin-top: 14px; } .mt-4 { margin-top: 20px; }
+
+  /* ====== KALENDER (oversikt) ====== */
+  .cal-wrap { background: var(--white); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px; box-shadow: var(--shadow-sm); overflow-x: auto; }
+  .cal-grid { display: grid; gap: 4px; min-width: 1100px; }
+  .cal-corner { background: transparent; }
+  .cal-week-row { display: grid; gap: 1px; padding-left: 0; }
+  .cal-week-cell { font-size: 10.5px; color: var(--muted); text-align: center; padding: 4px 0; border-bottom: 1px solid var(--border); }
+  .cal-week-cell.year-change { border-left: 2px solid var(--border-strong); position: relative; }
+  .cal-week-cell.year-change::before { content: "↓"; position: absolute; top: -10px; left: -8px; font-size: 9px; color: var(--muted); }
+  .cal-row-label { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 500; padding: 12px 0; color: var(--body); }
+  .cal-row { display: grid; gap: 2px; align-items: center; min-height: 56px; padding: 6px 0; border-top: 1px dashed var(--border); position: relative; }
+  .cal-row::before {
+    content: ""; position: absolute; top: 0; bottom: 0;
+    background-image: repeating-linear-gradient(to right, var(--border) 0, var(--border) 1px, transparent 1px, transparent calc(100%/46));
+    pointer-events: none; left: 0; right: 0; opacity: .35;
+  }
+  .cal-block {
+    border-radius: 6px; padding: 6px 8px; font-size: 11.5px; cursor: pointer;
+    border: 1.5px solid; position: relative; z-index: 1;
+    overflow: hidden; line-height: 1.25;
+    transition: transform .12s, box-shadow .12s;
+  }
+  .cal-block:hover { transform: translateY(-1px); box-shadow: var(--shadow-md); }
+  .cal-block-title { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .cal-block-weeks { font-size: 9.5px; opacity: .75; }
+  .cal-block.NOR { background: var(--nor-bg); border-color: var(--nor-border); color: var(--nor-text); }
+  .cal-block.NAT { background: var(--nat-bg); border-color: var(--nat-border); color: var(--nat-text); }
+  .cal-block.SAF { background: var(--saf-bg); border-color: var(--saf-border); color: var(--saf-text); }
+  .cal-block.ENG { background: var(--eng-bg); border-color: var(--eng-border); color: var(--eng-text); }
+  .cal-block.done { opacity: .85; }
+  .cal-block.active { box-shadow: 0 0 0 2px rgba(46,117,182,.4), var(--shadow-sm); }
+  .cal-block.planned { opacity: .92; }
+  .cal-legend { display: inline-block; width: 14px; height: 12px; border-radius: 3px; vertical-align: middle; margin-right: 4px; background: #DEE7F0; border: 1.5px solid #B8CFE0; }
+  .cal-legend.done { opacity: .85; }
+  .cal-legend.active { box-shadow: 0 0 0 2px rgba(46,117,182,.4); }
+
+  /* ====== PARALLELL-TAG på fagplan-rader ====== */
+  .parallel-tag { font-size: 11px; color: var(--muted); margin-top: 4px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+
+  /* ====== PEER-SUGGESTION (tverrfaglig kobling) ====== */
+  .peer-suggestion { background: linear-gradient(to right, var(--ai-bg) 0%, #FAFBFD 100%); }
+  .peer-header { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+  .peer-arrow { color: var(--ai-text); font-weight: 700; font-size: 14px; }
+  .peer-action { margin-top: 6px; padding: 6px 10px; background: var(--white); border-radius: 4px; border: 1px dashed var(--ai-border); font-size: 12px; }
+  .add-btn[disabled] { opacity: .55; cursor: not-allowed; }
+
+  /* ====== UKEPLAN ====== */
+  .format-tabs { display: flex; gap: 6px; margin-bottom: 14px; }
+  .format-tab { background: var(--white); border: 1px solid var(--border); padding: 8px 14px; border-radius: var(--radius); cursor: pointer; font-size: 13px; }
+  .format-tab.active { background: var(--primary); color: white; border-color: var(--primary); }
+  .week-picker { background: var(--white); border: 1px solid var(--border); padding: 6px 10px; border-radius: var(--radius); font-size: 13px; }
+  .ukeplan-table-wrap { background: var(--white); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; box-shadow: var(--shadow-sm); }
+  .ukeplan-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .ukeplan-table th, .ukeplan-table td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  .ukeplan-table th { background: var(--primary-bg); font-size: 12px; color: var(--primary); font-weight: 600; }
+  .ukeplan-table tbody tr:last-child td { border-bottom: none; }
+  .btn-link { background: transparent; border: none; color: var(--primary-light); cursor: pointer; font-size: 12px; text-decoration: underline; padding: 2px 4px; }
+
+  /* Utskriftsversjon — pen og luftig */
+  .ukeplan-print { background: var(--white); border: 1px solid var(--border); border-radius: var(--radius); padding: 28px; box-shadow: var(--shadow-sm); max-width: 720px; margin: 0 auto; }
+  .ukeplan-print-header { text-align: center; padding-bottom: 16px; border-bottom: 2px solid var(--primary); margin-bottom: 22px; }
+  .ukeplan-print-header h1 { margin: 0 0 4px; color: var(--primary); }
+  .ukeplan-print-subject { padding: 14px 0; border-bottom: 1px dashed var(--border); }
+  .ukeplan-print-subject:last-child { border-bottom: none; }
+  .ukeplan-print-subject h4 { margin: 0 0 8px; }
+  .ukeplan-print-subject.empty p { margin: 4px 0 0; }
+  .ukeplan-print-tema { font-weight: 600; font-size: 15px; color: var(--primary); margin-bottom: 6px; }
+  .ukeplan-print-mal, .ukeplan-print-innhold, .ukeplan-print-vurd { font-size: 13px; margin: 4px 0; line-height: 1.5; }
+  .ukeplan-print-footer { margin-top: 22px; padding-top: 14px; border-top: 1px dashed var(--border); font-size: 11px; color: var(--muted); text-align: center; }
+
+  /* Print styling */
+  @media print {
+    .topbar, .tabs, .resource-panel, .toolbar, .format-tabs, .row-flex, button { display: none !important; }
+    .layout, .main { margin: 0 !important; padding: 0 !important; max-width: 100% !important; }
+    .ukeplan-print { border: none; box-shadow: none; padding: 0; }
+  }
+
+  /* Subject tabs (i shell) — slankere stil */
+  .tab.subject-tab .chip { font-size: 9.5px; padding: 1px 6px; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="scrim" class="scrim"></div>
+<div id="drawer" class="drawer"></div>
+<div id="toast" class="toast"></div>
+
+<script>
+/* ============================================================
+   LK20 Årsplanlegger demo — Single-file vanilla JS
+   ============================================================ */
+
+// ===== LK20 KOMPETANSEMÅL (gjengitt ordrett fra Udir) =====
+const LK20 = {
+  NOR: {
+    name: "Norsk", code: "NOR01-06", color: "NOR",
+    goals: [
+      { id: "NOR-KM01", text: "lese lyrikk, noveller, fagtekster og annen skjønnlitteratur og sakprosa på bokmål og nynorsk, svensk og dansk og samtale om formål, form og innhold", theme: null },
+      { id: "NOR-KM02", text: "lese samiske tekster på norsk og samtale om verdiene som kommer til uttrykk, og hvordan stedsnavn og personnavn som inneholder de samiske bokstavene, uttales", theme: null },
+      { id: "NOR-KM03", text: "orientere seg i faglige kilder på bibliotek og digitalt, vurdere hvor pålitelige kildene er, og vise til kilder i egne tekster", theme: "Demokrati og medborgerskap" },
+      { id: "NOR-KM04", text: "bruke lesestrategier tilpasset formålet med lesingen", theme: null },
+      { id: "NOR-KM05", text: "skrive tekster med funksjonell håndskrift og med flyt på tastatur", theme: null },
+      { id: "NOR-KM06", text: "lytte til og videreutvikle innspill fra andre og begrunne egne standpunkter i samtaler", theme: "Demokrati og medborgerskap" },
+      { id: "NOR-KM07", text: "reflektere etisk over hvordan eleven framstiller seg selv og andre i digitale medier", theme: "Folkehelse og livsmestring" },
+      { id: "NOR-KM08", text: "presentere faglige emner muntlig med og uten digitale ressurser", theme: null },
+      { id: "NOR-KM09", text: "leke med språket og prøve ut ulike virkemidler og framstillingsmåter i muntlige og skriftlige tekster", theme: null },
+      { id: "NOR-KM10", text: "skrive tekster med tydelig struktur og hensiktsmessig innhold, der setninger er varierte og sammenbundet", theme: null },
+    ]
+  },
+  NAT: {
+    name: "Naturfag", code: "NAT01-04", color: "NAT",
+    goals: [
+      { id: "NAT-KM01", text: "stille spørsmål og lage hypoteser om naturfaglige fenomener, identifisere variabler og samle data for å finne svar", theme: null },
+      { id: "NAT-KM02", text: "skille mellom observasjoner og slutninger, strukturere data, argumentere med årsak-virkning, trekke slutninger, vurdere feilkilder og presentere funn", theme: null },
+      { id: "NAT-KM03", text: "bruke og vurdere modeller som representerer fenomener som ikke kan observeres direkte, og forklare hvorfor modeller brukes i naturfag", theme: null },
+      { id: "NAT-KM04", text: "lese og forstå faremerkinger og reflektere over formålet med slik merking", theme: "Folkehelse og livsmestring" },
+      { id: "NAT-KM05", text: "gi eksempler på hvordan naturfaglig kunnskap har blitt og blir utviklet", theme: null },
+      { id: "NAT-KM06", text: "gi eksempler på hvordan tradisjonskunnskap har bidratt og bidrar til naturfaglig kunnskap", theme: null },
+      { id: "NAT-KM07", text: "utforske, lage og programmere teknologiske systemer som består av deler som virker sammen", theme: null },
+      { id: "NAT-KM08", text: "designe og lage et produkt basert på brukerbehov", theme: null },
+      { id: "NAT-KM09", text: "reflektere over hvordan teknologi kan løse utfordringer, skape muligheter og føre til nye dilemmaer", theme: "Bærekraftig utvikling" },
+      { id: "NAT-KM10", text: "utforske faseoverganger og kjemiske reaksjoner og beskrive kjennetegnene ved disse", theme: null },
+      { id: "NAT-KM11", text: "bruke partikkelmodellen til å forklare faseoverganger og egenskapene til faste stoffer, væsker og gasser", theme: null },
+      { id: "NAT-KM12", text: "utforske elektriske og magnetiske krefter gjennom forsøk og samtale om hvordan vi utnytter elektrisk energi i hverdagen", theme: null },
+      { id: "NAT-KM13", text: "forklare hvordan organismer kan deles inn i hovedgrupper og gi eksempler på kjennetegn ved ulike organismer", theme: null },
+      { id: "NAT-KM14", text: "forklare betydningen av biologisk mangfold og gjennomføre tiltak for å bevare det biologiske mangfoldet i nærmiljøet", theme: "Bærekraftig utvikling" },
+      { id: "NAT-KM15", text: "foreslå tiltak for å ta vare på biologisk mangfold i nordområdene og gi eksempler på betydningen av tradisjonskunnskap i naturforvaltning", theme: "Bærekraftig utvikling" },
+      { id: "NAT-KM16", text: "utforske og beskrive ulike næringskjeder og bruke dette til å diskutere samspill i naturen", theme: "Bærekraftig utvikling" },
+      { id: "NAT-KM17", text: "beskrive og visualisere hvordan dag og natt, månefaser og årstider oppstår og samtale om hvilken innvirkning det har på livet på jorda", theme: null },
+      { id: "NAT-KM18", text: "forklare betingelsene for liv på jorda og sammenligne dem med andre himmellegemer i universet", theme: null },
+      { id: "NAT-KM19", text: "forklare hvordan den geologiske syklusen, platetektonikk og ytre krefter er med på å forme og endre ulike landskap", theme: "Bærekraftig utvikling" },
+      { id: "NAT-KM20", text: "forklare fysiske og psykiske forandringer i puberteten og samtale om hvordan disse kan påvirke følelser, handlinger og seksualitet", theme: "Folkehelse og livsmestring" },
+      { id: "NAT-KM21", text: "beskrive noen av kroppens organsystemer og forklare hvordan systemene samarbeider", theme: "Folkehelse og livsmestring" },
+    ]
+  },
+  SAF: {
+    name: "Samfunnsfag", code: "SAF01-04", color: "SAF",
+    goals: [
+      { id: "SAF-KM01", text: "gjennomføre samfunnsfaglige undersøkelser og presentere funn ved bruk av digitale verktøy", theme: "Demokrati og medborgerskap" },
+      { id: "SAF-KM02", text: "presentere en aktuell nyhetssak og reflektere over forskjellen mellom fakta, meninger og reklamebudskap i mediebildet", theme: "Demokrati og medborgerskap" },
+      { id: "SAF-KM03", text: "sammenligne hvordan ulike kilder kan gi ulik informasjon om samme tema, og reflektere over hvordan kilder kan brukes til å påvirke og fremme bestemte syn", theme: "Demokrati og medborgerskap" },
+      { id: "SAF-KM04", text: "utforske hvordan mennesker i fortiden livnærte seg, og samtale om hvordan sentrale endringer i livsgrunnlag og teknologi har påvirket og påvirker demografi, levekår og bosettingsmønster", theme: null },
+      { id: "SAF-KM05", text: "beskrive geografiske trekk ved ulike deler av verden og reflektere over hvordan disse trekkene påvirker livet til menneskene som bor der", theme: "Bærekraftig utvikling" },
+      { id: "SAF-KM06", text: "reflektere over hvorfor konflikter oppstår, og drøfte hvordan den enkelte og samfunnet kan håndtere konflikter", theme: "Demokrati og medborgerskap" },
+      { id: "SAF-KM07", text: "utforske ulike sider ved mangfold i Norge og reflektere over menneskers behov for å være seg selv og tilhøre et fellesskap", theme: "Demokrati og medborgerskap" },
+      { id: "SAF-KM08", text: "drøfte hva likeverd og likestilling betyr for et demokrati, og utvikle forslag til hvordan en kan motarbeide fordommer, rasisme og diskriminering", theme: "Demokrati og medborgerskap" },
+      { id: "SAF-KM09", text: "samtale om menneskeverd og likeverd og sammenligne hvordan menneskerettigheter er blitt til og er ivaretatt i ulike land", theme: "Demokrati og medborgerskap" },
+      { id: "SAF-KM10", text: "utforske hovedtrekkene i samenes og de nasjonale minoritetenes historie i Norge og legge fram rettighetene samene og de nasjonale minoritetene i Norge har i dag", theme: null },
+      { id: "SAF-KM11", text: "reflektere over hvordan kommersialisme kan påvirke forbruk, personlig økonomi og selvbilde", theme: "Folkehelse og livsmestring" },
+      { id: "SAF-KM12", text: "utforske og presentere en global utfordring knyttet til bærekraft og hvilke følger dette kan ha, og utvikle forslag til hvordan en kan bidra til å motvirke slike utfordringer, og hvordan samarbeid mellom land kan hjelpe", theme: "Bærekraftig utvikling" },
+      { id: "SAF-KM13", text: "reflektere over hvordan en selv og andre deltar i digital samhandling, og drøfte hva det innebærer å bruke skjønn i lys av regler, normer og grenser", theme: "Folkehelse og livsmestring" },
+      { id: "SAF-KM14", text: "reflektere over variasjoner i identitet, seksuell orientering og kjønnsuttrykk, og egne og andres grenser knyttet til følelser, kropp, kjønn og seksualitet og drøfte hva en kan gjøre dersom grenser brytes", theme: "Folkehelse og livsmestring" },
+      { id: "SAF-KM15", text: "beskrive sentrale hendelser som har ført til demokratiet vi har i Norge i dag, og sammenligne hvordan enkeltmennesket har mulighet til å påvirke i ulike styresett", theme: "Demokrati og medborgerskap" },
+      { id: "SAF-KM16", text: "gi eksempler på lover, regler og normer og hvordan de fungerer i samfunnet, og reflektere over konsekvensene av å bryte dem", theme: "Demokrati og medborgerskap" },
+      { id: "SAF-KM17", text: "reflektere over hvordan møter mellom mennesker har bidratt til å endre måten å tenke på, og over hvordan ulike samfunn har vært og er organisert", theme: null },
+    ]
+  },
+  ENG: {
+    name: "Engelsk", code: "ENG01-04", color: "ENG",
+    goals: [
+      { id: "ENG-KM01", text: "bruke enkle strategier for språklæring, tekstskaping og kommunikasjon", theme: null },
+      { id: "ENG-KM02", text: "bruke digitale ressurser og ulike ordbøker i språklæring, tekstskaping og samhandling", theme: null },
+      { id: "ENG-KM03", text: "utforske og bruke uttale, ord og uttrykk gjennom lek, sang og rollespill", theme: null },
+      { id: "ENG-KM04", text: "lytte til og forstå ord og uttrykk i tilpassede og autentiske tekster", theme: null },
+      { id: "ENG-KM05", text: "uttrykke seg forståelig med et variert ordforråd og høflige uttrykk tilpasset mottaker og situasjon", theme: null },
+      { id: "ENG-KM06", text: "innlede, opprettholde og avslutte samtaler om egne interesser og aktuelle temaer", theme: null },
+      { id: "ENG-KM07", text: "utforske og samtale om noen språklige likheter mellom engelsk og andre språk eleven kjenner, og bruke dette i språklæringen", theme: null },
+      { id: "ENG-KM08", text: "identifisere setningsledd i ulike typer setninger og bruke kunnskap om verbets bøying og bøying av substantiver og adjektiver i arbeidet med egne muntlige og skriftlige tekster", theme: null },
+      { id: "ENG-KM09", text: "følge regler for stavemåte, ordbøying og syntaks", theme: null },
+      { id: "ENG-KM10", text: "lese og presentere innholdet i ulike typer tekster, inkludert selvvalgte tekster", theme: null },
+      { id: "ENG-KM11", text: "lese og lytte til engelskspråklige fagtekster og litteratur for barn og unge og skrive og samtale om innholdet", theme: null },
+      { id: "ENG-KM12", text: "samtale om påliteligheten til ulike kilder og velge kilder til eget bruk", theme: "Demokrati og medborgerskap" },
+      { id: "ENG-KM13", text: "skrive sammenhengende tekster, inkludert multimodale tekster, som forteller, gjengir, spør og uttrykker meninger og interesser tilpasset mottakeren", theme: null },
+      { id: "ENG-KM14", text: "revidere egne tekster på bakgrunn av tilbakemeldinger", theme: null },
+      { id: "ENG-KM15", text: "reflektere over og samtale om hvilken rolle engelsk spiller i eget liv", theme: null },
+      { id: "ENG-KM16", text: "undersøke levemåter og tradisjoner i ulike samfunn i den engelskspråklige verden og i Norge og reflektere over identitet og kulturell tilhørighet", theme: "Demokrati og medborgerskap" },
+    ]
+  }
+};
+
+// Flat list helpers
+function allGoals() { return Object.values(LK20).flatMap(s => s.goals.map(g => ({ ...g, subject: g.id.split('-')[0] }))); }
+function getGoal(id) { return allGoals().find(g => g.id === id); }
+function subjectOfGoal(id) { return id.split('-')[0]; }
+
+// ===== PERSONA SCENARIOS =====
+const PERSONAS = {
+  anne: {
+    name: "Anne Berg",
+    role: "Kontaktlærer · 6. trinn · Heggen skole",
+    initial: "AB", color: "#1F4E78",
+    description: "Planlegger Norsk og samfunnsfag for sin 6.-klasse. Er midt i skoleåret og oppdager at flere mål mangler. Vil teste hvordan AI-en foreslår tverrfaglige koblinger.",
+    chips: ["Norsk", "Samfunnsfag", "6. trinn"],
+    plan: {
+      teacher: "Anne Berg", school: "Heggen skole", year: "2025/26", grade: "6.",
+      subjects: ["NOR", "SAF"],
+      fagplaner: {
+        NOR: {
+          periods: [
+            {
+              id: "NOR-p1", fromWeek: 34, toWeek: 36, title: "Lytting og samtale",
+              crossTheme: "Demokrati og medborgerskap",
+              goals: ["NOR-KM06", "NOR-KM08"],
+              delmal: "Eleven skal kunne lytte aktivt til andres innspill, bygge videre på dem og begrunne egne standpunkter i klassesamtaler.",
+              innhold: "Bli-kjent-aktiviteter, strukturerte klasseromssamtaler og rollespill om uenigheter. Elevene øver på å lytte uten å avbryte og å bygge videre på det andre sier.",
+              vurdering: "Underveis: lærer observerer deltakelse. Slutt: muntlig presentasjon der eleven selv velger emne.",
+              status: "done"
+            },
+            {
+              id: "NOR-p2", fromWeek: 37, toWeek: 40, title: "Saktekster og kildebruk",
+              crossTheme: "Demokrati og medborgerskap",
+              goals: ["NOR-KM03", "NOR-KM04"],
+              delmal: "Eleven skal kunne finne minst tre ulike kilder om samme tema, vurdere påliteligheten, og vise til kilder i egne tekster.",
+              innhold: "Vi sammenligner samme nyhetssak fra lokalavis, riksavis og nettkilde. Elevene jobber i par med kildevurderingsark. Hver elev skriver en kort sakprosa-tekst med minst tre kilder.",
+              vurdering: "Underveis: kildelogg. Slutt: skriftlig tekst (1 side) med kildeliste, vurdert mot kriterier for kildebruk og struktur.",
+              status: "done"
+            },
+            {
+              id: "NOR-p3", fromWeek: 41, toWeek: 43, title: "Tekstskaping om reklame og medier",
+              crossTheme: "Folkehelse og livsmestring",
+              goals: ["NOR-KM07"],
+              delmal: "",
+              innhold: "",
+              vurdering: "",
+              status: "active"
+            },
+            {
+              id: "NOR-p4", fromWeek: 44, toWeek: 47, title: "Lyrikk fra Norden",
+              crossTheme: null,
+              goals: ["NOR-KM01", "NOR-KM09"],
+              delmal: "Eleven skal kunne lese og samtale om lyrikk fra Norge, Sverige og Danmark og selv prøve ut ulike virkemidler i egne dikt.",
+              innhold: "Vi leser et utvalg lyrikk fra de tre språkene — bruker høytlesning og lyttesangler. Elevene skriver egne dikt med rim, rytme og bilder.",
+              vurdering: "Slutt: elevene velger ett av sine egne dikt og presenterer det muntlig for klassen.",
+              status: "planned"
+            },
+            {
+              id: "NOR-p5", fromWeek: 2, toWeek: 5, title: "Eventyr og fortellertradisjon",
+              crossTheme: null,
+              goals: ["NOR-KM01", "NOR-KM10"],
+              delmal: "",
+              innhold: "",
+              vurdering: "",
+              status: "planned"
+            },
+          ]
+        },
+        SAF: {
+          periods: [
+            {
+              id: "SAF-p1", fromWeek: 34, toWeek: 36, title: "Demokrati i klasserommet",
+              crossTheme: "Demokrati og medborgerskap",
+              goals: ["SAF-KM06", "SAF-KM07"],
+              delmal: "Eleven skal kunne bidra til klasseromsregler bygget på likeverd og respekt, og samtale om hvordan uenigheter kan håndteres.",
+              innhold: "Klassen utvikler felles kjøreregler. Vi diskuterer eksempler på konflikter og hvordan de løses i smågrupper og storsamfunnet.",
+              vurdering: "Underveis: lærer observerer deltakelse. Slutt: hver elev leverer en kort refleksjon (½ side) om hva de bidrar med til et godt klassemiljø.",
+              status: "done"
+            },
+            {
+              id: "SAF-p2", fromWeek: 37, toWeek: 40, title: "Aktuelle nyhetssaker og kildevurdering",
+              crossTheme: "Demokrati og medborgerskap",
+              goals: ["SAF-KM02", "SAF-KM03"],
+              delmal: "Eleven skal kunne skille mellom fakta, meninger og reklamebudskap i mediebildet, og sammenligne hvordan ulike kilder gir ulik informasjon om samme tema.",
+              innhold: "Hver elev velger en aktuell nyhetssak og finner tre ulike kilder. I klassen jobber vi med å sortere fakta vs. meninger.",
+              vurdering: "Slutt: presentasjon av nyhetssaken med kildeliste og vurdering av påliteligheten.",
+              status: "done"
+            },
+            {
+              id: "SAF-p3", fromWeek: 41, toWeek: 43, title: "Kommersialisme og forbruk",
+              crossTheme: "Folkehelse og livsmestring",
+              goals: ["SAF-KM11"],
+              delmal: "",
+              innhold: "",
+              vurdering: "",
+              status: "active"
+            },
+            {
+              id: "SAF-p4", fromWeek: 48, toWeek: 51, title: "Globalt mangfold og bærekraft",
+              crossTheme: "Bærekraftig utvikling",
+              goals: ["SAF-KM05", "SAF-KM12"],
+              delmal: "",
+              innhold: "",
+              vurdering: "",
+              status: "planned"
+            },
+            {
+              id: "SAF-p5", fromWeek: 2, toWeek: 5, title: "Samene og nasjonale minoriteter",
+              crossTheme: null,
+              goals: ["SAF-KM10"],
+              delmal: "",
+              innhold: "",
+              vurdering: "",
+              status: "planned"
+            },
+          ]
+        }
+      }
+    }
+  },
+  marius: {
+    name: "Marius Lien",
+    role: "Faglærer · 7. trinn naturfag · Skogvang skole",
+    initial: "ML", color: "#1F6E45",
+    description: "Planlegger naturfag for tre 7.-klasser. Vil se hvor dypt AI-en kan hjelpe på enkelt fag, og hvordan målsporing fungerer når man har 21 mål å holde styr på.",
+    chips: ["Naturfag", "7. trinn"],
+    plan: {
+      teacher: "Marius Lien", school: "Skogvang skole", year: "2025/26", grade: "7.",
+      subjects: ["NAT"],
+      fagplaner: {
+        NAT: {
+          periods: [
+            {
+              id: "NAT-p1", fromWeek: 34, toWeek: 36, title: "Vitenskapelig metode",
+              crossTheme: null,
+              goals: ["NAT-KM01", "NAT-KM02", "NAT-KM05"],
+              delmal: "Eleven skal kunne formulere et naturvitenskapelig spørsmål, lage en hypotese, identifisere variabler og beskrive hvordan kunnskap utvikles i naturfag.",
+              innhold: "Vi starter med en klassiker: pendel-eksperimentet. Elevene formulerer hypoteser om hva som påvirker svingetiden, identifiserer variabler og samler data. Deretter ser vi på et historisk eksempel — Galileos arbeid — for å vise hvordan kunnskap utvikles.",
+              vurdering: "Slutt: gruppeoppgave der elevene presenterer sitt eksperiment med hypotese, metode, data og konklusjon. Vurderes mot rubrikk.",
+              status: "done"
+            },
+            {
+              id: "NAT-p2", fromWeek: 37, toWeek: 40, title: "Faseoverganger og partikkelmodellen",
+              crossTheme: null,
+              goals: ["NAT-KM10", "NAT-KM11"],
+              delmal: "Eleven skal kunne forklare faseoverganger med partikkelmodellen og gi eksempler på kjemiske reaksjoner i hverdagen.",
+              innhold: "Forsøk med smelting/frysing/fordamping — elevene tegner partikler i hver tilstand. Vi gjennomfører noen enkle kjemiske reaksjoner (eddik+natron, jodprøve på stivelse).",
+              vurdering: "Underveis: laboratoriejournal. Slutt: skriftlig prøve med oppgaver som krever forklaring med partikkelmodellen.",
+              status: "active"
+            },
+            {
+              id: "NAT-p3", fromWeek: 41, toWeek: 44, title: "Biologisk mangfold i nærmiljøet",
+              crossTheme: "Bærekraftig utvikling",
+              goals: ["NAT-KM13", "NAT-KM14", "NAT-KM16"],
+              delmal: "",
+              innhold: "",
+              vurdering: "",
+              status: "planned"
+            },
+            {
+              id: "NAT-p4", fromWeek: 45, toWeek: 48, title: "Kroppen og puberteten",
+              crossTheme: "Folkehelse og livsmestring",
+              goals: ["NAT-KM20", "NAT-KM21"],
+              delmal: "",
+              innhold: "",
+              vurdering: "",
+              status: "planned"
+            },
+            {
+              id: "NAT-p5", fromWeek: 49, toWeek: 51, title: "Verdensrommet",
+              crossTheme: null,
+              goals: ["NAT-KM17", "NAT-KM18"],
+              delmal: "",
+              innhold: "",
+              vurdering: "",
+              status: "planned"
+            },
+            {
+              id: "NAT-p6", fromWeek: 2, toWeek: 6, title: "Geologi og platetektonikk",
+              crossTheme: "Bærekraftig utvikling",
+              goals: ["NAT-KM19"],
+              delmal: "",
+              innhold: "",
+              vurdering: "",
+              status: "planned"
+            },
+          ]
+        }
+      }
+    }
+  },
+  ny: {
+    name: "Eldar Nilsen",
+    role: "Ny lærer · 5. trinn · Bjørndal skole",
+    initial: "EN", color: "#7A5C00",
+    description: "Helt blankt ark — start i veiviseren og bygg en ny årsplan fra bunnen. Bra for å se onboarding-opplevelsen.",
+    chips: ["Veiviser", "Blankt ark"],
+    plan: null,  // populated through wizard
+    wizardSeed: { teacher: "Eldar Nilsen", school: "Bjørndal skole", year: "2025/26", grade: "5." }
+  }
+};
+
+// ===== SCRIPTED AI RESPONSES (per persona × period × field) =====
+// Periode-IDer er nå "FAG-pN" siden hvert fag har sin egen fagplan.
+const AI_SUGGESTIONS = {
+  // Anne — NOR-p3 Tekstskaping om reklame
+  "anne:NOR-p3:delmal": "Eleven skal kunne:\n• analysere minst tre reklametekster fra ulike medier (avis, sosiale medier, video) og identifisere virkemidler\n• reflektere etisk over hvordan en kan framstille seg selv i sosiale medier\n• skrive en kort tekst som etterligner en reklametekst, med bevisst valg av virkemidler",
+  "anne:NOR-p3:innhold": "Elevene samler reklametekster i én uke (skjermbilder eller utklipp). I klassen analyserer vi virkemidler: språk, bilder, plassering, målgruppe. Knytter dette til hvordan elevene selv lager innhold til TikTok/Snap. Avslutter med en skriveøkt der hver elev skriver én ekte og én parodi-reklame.",
+  "anne:NOR-p3:vurdering": "Underveis: skriveøkter med tilbakemelding fra medelev. Slutt: skriftlig analyse (1 side) av en selvvalgt reklame, vurdert mot kriterier for fagspråk og refleksjon.",
+
+  // Anne — SAF-p3 Kommersialisme og forbruk
+  "anne:SAF-p3:delmal": "Eleven skal kunne:\n• gi eksempler på reklame de møter i sin egen hverdag og forklare hva reklamen prøver å oppnå\n• reflektere over hvordan kjøpepress kan påvirke selvbilde og vennskap\n• beskrive forskjellen mellom behov og ønsker i egen forbruk",
+  "anne:SAF-p3:innhold": "Vi starter med at elevene fører «reklamelogg» i én dag — noterer alle reklamer de møter. I klassen sorterer vi dem etter målgruppe og virkemiddel. Bruker eksempler fra TikTok og YouTube. Avslutter med rollespill der elevene skal overtale en venn til å kjøpe noe — og så reflektere over hvordan det føltes på begge sider.",
+  "anne:SAF-p3:vurdering": "Underveis: refleksjonsdagbok med tre korte notater. Slutt: muntlig samtale i smågrupper om en konkret reklame, vurdert mot kriteriene for kommersiell påvirkning.",
+
+  // Anne — SAF-p4 Globalt mangfold
+  "anne:SAF-p4:delmal": "Eleven skal kunne:\n• beskrive minst tre ulike geografiske områder i verden og hvordan klima og terreng påvirker hvordan menneskene lever der\n• gi eksempler på en konkret bærekraftsutfordring i ett av disse områdene\n• foreslå minst ett tiltak som internasjonalt samarbeid kan bidra med",
+  "anne:SAF-p4:innhold": "Vi deler klassen i grupper som hver tar for seg en region (Sahel, Stillehavsøyer, Arktis, Amazonas). Hver gruppe undersøker geografi, klima og en bærekraftsutfordring. Bruker både kart, FN-rapporter på enkelt språk, og kortfilmer. Avslutter med en «klimakonferanse» i klasserommet der gruppene presenterer for hverandre.",
+  "anne:SAF-p4:vurdering": "Slutt: gruppepresentasjon (10 min) vurdert mot kriterier for fagspråk, tydelig kobling mellom geografi og levesett, og konkret tiltak med begrunnelse.",
+
+  // Anne — NOR-p4 Lyrikk
+  "anne:NOR-p4:delmal": "Eleven skal kunne lese og samtale om lyrikk fra Norge, Sverige og Danmark, identifisere virkemidler som rim, rytme, bilde og gjentakelse, og selv prøve ut minst tre virkemidler i egne dikt.",
+
+  // Anne — NOR-p5 Eventyr
+  "anne:NOR-p5:delmal": "Eleven skal kunne gjenfortelle minst to norske folkeeventyr, identifisere typiske eventyrtrekk (åpning, gjentakelse, tretall), og skrive et eget eventyr med tydelig struktur.",
+  "anne:NOR-p5:innhold": "Vi leser Asbjørnsen og Moe — utvalgte tekster. Sammenligner med samiske fortellertradisjoner via Nasjonalbibliotekets digitale ressurser. Elevene skriver egne eventyr i par, deretter individuelt.",
+  "anne:NOR-p5:vurdering": "Slutt: muntlig fremføring av eget eventyr for små grupper, etterfulgt av kort skriftlig refleksjon over hvilke eventyrtrekk de har brukt.",
+
+  // Anne — SAF-p5 Samene og minoriteter
+  "anne:SAF-p5:delmal": "Eleven skal kunne beskrive hovedtrekk i samenes historie i Norge og presentere noen av rettighetene samer og nasjonale minoriteter har i dag.",
+
+  // Marius — NAT-p3 Biologisk mangfold
+  "marius:NAT-p3:delmal": "Eleven skal kunne:\n• klassifisere minst ti organismer fra nærmiljøet i hovedgrupper (planter, dyr, sopp, mikroorganismer)\n• forklare hva biologisk mangfold er og hvorfor det er viktig\n• gjennomføre og dokumentere minst ett konkret tiltak for å bevare biologisk mangfold i skolens nærmiljø\n• beskrive minst én næringskjede fra eget nærmiljø",
+  "marius:NAT-p3:innhold": "Feltarbeid i skolens nærmiljø: elevene kartlegger arter med hjelp av Artsobservasjoner.no og enkle bestemmelsesnøkler. Analyserer en næringskjede de finner. Bygger insektshotell eller anlegger blomstereng som konkret tiltak. Inviterer en lokal naturforvalter til å snakke om nordområdene (kobler til NAT-KM15).",
+  "marius:NAT-p3:vurdering": "Underveis: feltlogg og artsliste. Slutt: gruppearbeid som dokumenterer tiltaket — bilder, beskrivelse, og argumentasjon for hvorfor det bidrar til biologisk mangfold. Vurderes mot rubrikk.",
+
+  // Marius — NAT-p4 Kroppen og puberteten
+  "marius:NAT-p4:delmal": "Eleven skal kunne beskrive minst tre av kroppens organsystemer og hvordan de samarbeider, forklare hovedendringer i puberteten, og samtale om hvordan disse endringene kan påvirke følelser og hverdagen — på en respektfull og kunnskapsbasert måte.",
+  "marius:NAT-p4:innhold": "Vi bygger en stor kroppsmodell på veggen i klasserommet — elevene fyller ut organsystemer etter hvert som vi går gjennom dem. For pubertet og følelser bruker vi materiale fra Sex og samfunn (tilpasset 7. trinn). Klassen deles i guttegrupper og jentegrupper for noen samtaler, og samles for fellesundervisning. Skolens helsesykepleier inviteres inn for én økt.",
+  "marius:NAT-p4:vurdering": "Underveis: arbeidshefte med oppgaver. Slutt: muntlig vurdering i smågrupper — eleven får et organsystem å forklare og noen åpne spørsmål om pubertet/følelser. Lav terskel for å delta.",
+
+  // Marius — NAT-p5 Verdensrommet
+  "marius:NAT-p5:delmal": "Eleven skal kunne forklare hvorfor vi har dag og natt, månefaser og årstider, og sammenligne forholdene på minst tre andre himmellegemer med jorda.",
+  "marius:NAT-p5:innhold": "Bruker animasjoner og 3D-modeller for å vise jord-måne-sol-systemet. Elevene lager egen modell (jordklode + lommelykt). Studerer Mars og Venus i grupper og diskuterer hva som mangler for liv der.",
+  "marius:NAT-p5:vurdering": "Slutt: skriftlig prøve med fokus på forklaring (ikke bare gjengivelse), og en kort presentasjon av «sin» planet i grupper.",
+
+  // Marius — NAT-p6 Geologi
+  "marius:NAT-p6:delmal": "Eleven skal kunne forklare hovedtrekkene i den geologiske syklusen, beskrive hvordan platetektonikk har formet Norge, og gi eksempler på hvordan ytre krefter (vann, vind, is) endrer landskap.",
+  "marius:NAT-p6:innhold": "Bruker Norge som case — fjell, fjorder, isbreer. Praktisk arbeid med å sortere bergarter (de tre hovedtypene). Bruker animasjoner av kontinentaldrift. Studerer Skagerrak/Nordsjøen som et levende eksempel.",
+  "marius:NAT-p6:vurdering": "Underveis: bergartsliste med klassifisering. Slutt: gruppearbeid der hver gruppe forklarer en norsk geografisk formasjon (f.eks. Geirangerfjorden, Lofotveggen) ut fra geologiske prosesser.",
+
+  // Eldar (ny lærer) — generic seeds for any tema he creates
+  "ny:default:delmal": "Eleven skal kunne:\n• beskrive de viktigste delene av temaet med egne ord\n• gi minst tre konkrete eksempler fra egen hverdag eller nærmiljø\n• reflektere over hvordan dette henger sammen med andre temaer dere har jobbet med\n\n(I produktet vil AI lese tema-tittel og beskrivelse fra veiviseren og generere et helt skreddersydd delmål.)",
+  "ny:default:innhold": "Vi starter med en kort presentasjon av temaet og kobler det til noe elevene allerede kan. Deretter veksler vi mellom samtaler i smågrupper, praktiske oppgaver og individuell skriving. Underveis bruker vi konkrete eksempler fra nærmiljøet for å gjøre temaet relevant.\n\n(I produktet bruker AI tema-beskrivelsen din til å foreslå konkret innhold, ressurser og arbeidsmåter.)",
+  "ny:default:vurdering": "Underveis: kort logg/refleksjon etter hver økt slik at læreren kan justere undervisningen. Slutt: en konkret presentasjon eller produkt — f.eks. plakat, kort tekst eller muntlig fremlegg — vurdert mot to-tre kriterier som elevene har sett på forhånd.\n\n(I produktet vil AI foreslå konkrete vurderingsformer som passer faget, trinnet og temaet ditt.)"
+};
+
+// AI tverrfaglig forslag — viser muligheter til å koble den åpne perioden til en
+// PARALLELL periode i ET ANNET fag. AI foreslår hvilke mål som kan inkluderes i
+// en av periodene for å dekke begge med samme arbeid.
+//
+// Format per persona:periodeId — forslag til hvordan periode i annen fagplan
+// kan kobles på via felles mål.
+const CROSS_SUGGESTIONS = {
+  // Anne — SAF-p3 (Kommersialisme) og NOR-p3 (Reklame-tekstskaping) — overlapper uke 41-43
+  "anne:SAF-p3": [
+    { peerPeriodId: "NOR-p3", addToPeer: ["NOR-KM07"],
+      reason: "Norsk har «Tekstskaping om reklame og medier» i nøyaktig samme uker. NOR-KM07 (etisk refleksjon over digital framstilling) passer perfekt — la elevene jobbe med samme reklamer i begge fag, men med ulik vinkel: SAF analyserer kjøpepress, NOR analyserer virkemidler og skriver egne tekster." }
+  ],
+  "anne:NOR-p3": [
+    { peerPeriodId: "SAF-p3", addToPeer: ["SAF-KM11", "SAF-KM13"],
+      reason: "Samfunnsfag har «Kommersialisme og forbruk» parallelt. Bruk samme reklame-tekster i SAF-arbeidet, men der til å reflektere over kjøpepress og digital samhandling. Du sparer en hel runde med innsamling av eksempler." }
+  ],
+
+  // Anne — SAF-p1 (Demokrati) og NOR-p1 (Lytting) — overlapper uke 34-36
+  "anne:SAF-p1": [
+    { peerPeriodId: "NOR-p1", addToPeer: ["NOR-KM06"],
+      reason: "Norsk har «Lytting og samtale» i samme uker. NOR-KM06 (lytte og bygge videre på andres standpunkter) er nøyaktig den ferdigheten elevene trenger for å klare demokratiske klassesamtaler. Koble dem så øvelsen i SAF også kvitterer ut Norsk-målet." }
+  ],
+  "anne:NOR-p1": [
+    { peerPeriodId: "SAF-p1", addToPeer: ["SAF-KM06"],
+      reason: "Samfunnsfag har «Demokrati i klasserommet» parallelt. La elevene øve lyttingen i NOR i en reell kontekst — diskusjoner om klasseregler. Treffer både NOR-KM06 og SAF-KM06 med samme arbeid." }
+  ],
+
+  // Anne — SAF-p2 (Nyhetssaker) og NOR-p2 (Saktekster) — overlapper uke 37-40
+  "anne:SAF-p2": [
+    { peerPeriodId: "NOR-p2", addToPeer: ["NOR-KM03", "NOR-KM04"],
+      reason: "Norsk har «Saktekster og kildebruk» parallelt — dette er praktisk talt det samme arbeidet. Bruk samme nyhetssak som case begge steder: SAF til kildevurdering, NOR til skriving og lesestrategier. Én tekstpakke = to fag dekket." }
+  ],
+  "anne:NOR-p2": [
+    { peerPeriodId: "SAF-p2", addToPeer: ["SAF-KM02", "SAF-KM03"],
+      reason: "Samfunnsfag har «Aktuelle nyhetssaker og kildevurdering» parallelt. Slutt-vurderingen i NOR (skriftlig tekst med kildeliste) kan dobbelt-vurderes mot SAF-målene. Krever ingen ekstra elevtid." }
+  ],
+
+  // Anne — NOR-p5 (Eventyr) og SAF-p5 (Samene/minoriteter) — overlapper uke 2-5
+  "anne:NOR-p5": [
+    { peerPeriodId: "SAF-p5", addToPeer: ["SAF-KM10"],
+      reason: "Samfunnsfag har «Samene og nasjonale minoriteter» parallelt. Eventyr-perioden er en helt naturlig anledning til å inkludere samisk fortellertradisjon. Eleven leser samiske fortellinger i NOR og knytter dem til urfolks-historie i SAF." }
+  ],
+  "anne:SAF-p5": [
+    { peerPeriodId: "NOR-p5", addToPeer: ["NOR-KM02"],
+      reason: "Norsk har «Eventyr og fortellertradisjon» parallelt. NOR-KM02 (samiske tekster) lar deg gjøre kobling til urfolks-historie via fortellingene." }
+  ],
+
+  // Marius (kun ett fag) — viser hva som ville vært kobling om han hadde flere fag
+  "marius:NAT-p3": [  // Biologisk mangfold
+    { peerPeriodId: null, suggestedNewSubject: "SAF",
+      addToPeer: ["SAF-KM05", "SAF-KM12"],
+      reason: "Hvis dere har samfunnsfag i 7. trinn parallelt, vil temaet biologisk mangfold gli rett inn i SAF-KM05 (geografiske trekk) og SAF-KM12 (global bærekraftsutfordring). Snakk med kontaktlæreren om en parallell periode." }
+  ],
+  "marius:NAT-p4": [  // Kroppen og puberteten
+    { peerPeriodId: null, suggestedNewSubject: "SAF",
+      addToPeer: ["SAF-KM14"],
+      reason: "Pubertet og kropp henger tematisk sammen med SAF-KM14 (identitet, kjønnsuttrykk, grenser). Tverrfaglig undervisning gir trygghet for elevene — koordinert med samfunnsfagslæreren kan dere dekke begge i samme uker." }
+  ],
+};
+
+// ===== AI CHAT SCRIPT =====
+const CHAT_SUGGESTIONS = {
+  default: [
+    "Foreslå et opplegg for kildebruk som fungerer for 6. trinn",
+    "Hvilke av målene mine henger naturlig sammen?",
+    "Gi meg ideer til underveisvurdering i naturfag",
+    "Hva betyr 'Folkehelse og livsmestring' i praksis?"
+  ]
+};
+const CHAT_RESPONSES = {
+  "kildebruk": "For 6. trinn anbefaler jeg å starte konkret: la elevene sammenligne tre versjoner av samme nyhet (f.eks. lokalavis, NRK Super og en TikTok-video). Bruk et enkelt skjema med tre kolonner: «Hvem sier det?», «Hvorfor sier de det?», «Hvor sikkert vet jeg det?». Det dekker både NOR-KM03 og SAF-KM02 samtidig.",
+  "henger sammen": "Basert på årsplanen din ser jeg minst tre naturlige koblinger: (1) Saktekster (NOR-KM03) + Aktuelle nyhetssaker (SAF-KM02) er nesten samme arbeid. (2) Kommersialisme (SAF-KM11) + Digital framstilling (NOR-KM07) hører tett sammen. (3) Lyrikk fra Norden (NOR-KM01) er en god anledning til å inkludere samiske tekster (NOR-KM02). Vil du at jeg skal foreslå et konkret prosjekt for én av disse?",
+  "tverrfaglig": "Du har minst to sterke tverrfaglige muligheter: (1) Kombiner Saktekster (NOR-KM03/04) med Nyhetssaker (SAF-KM02/03) — samme arbeid, to mål. (2) Kombiner Kommersialisme (SAF-KM11) med Digital framstilling (NOR-KM07) — kobler «Folkehelse og livsmestring» tematisk. Åpne en periode i planen, så ser du AI-forslag direkte i panelet «Tverrfaglige tips».",
+  "delmål": "Et godt delmål for 6.-7. trinn skal være konkret, observerbart og oppnåelig i løpet av perioden. Mal: «Eleven skal kunne [verb] [konkret ferdighet/innhold] [med hvilken kvalitet]». Eks: «Eleven skal kunne sammenligne tre kilder om samme tema og begrunne hvilken som er mest pålitelig». Du kan be AI om å foreslå delmål direkte fra periode-panelet.",
+  "vurdering": "Tre underveisvurderinger som fungerer godt i naturfag på mellomtrinn: (1) Loggbok/feltlogg som elevene fyller ut etter hver praktisk økt. (2) «Eksit-spørsmål» — én ting eleven har lært, ett spørsmål de fortsatt har. (3) Mini-presentasjoner i smågrupper der eleven forklarer ett begrep til medelevene. Alle tre gir deg signal uten å føles som «prøve».",
+  "folkehelse": "Folkehelse og livsmestring handler om at elevene skal lære om sin egen kropp, helse, følelser og relasjoner — og hvordan de tar vare på seg selv og andre. På 6.-7. trinn er typiske inngangspunkter pubertet, kroppsbilde, søvn/skjermbruk, kommersielt press og det å sette grenser. I planen din er det allerede kommersialisme-temaet som dekker dette godt.",
+  "demokrati": "Demokrati og medborgerskap er mer enn klasseromsregler — det handler om at elevene øver på reelle demokratiske ferdigheter. Praktiske grep: bruk faste rutiner for klassesamtaler (f.eks. «runde rundt bordet»), la elevene være med å bestemme noe konkret hver måned, koble samfunnsfag-mål til elevrådsarbeid. I planen din er periode 1 (Bli kjent og demokrati i klasserommet) en god åpning.",
+  "bærekraft": "På mellomtrinn fungerer det godt å koble bærekraft til noe konkret elevene kan se og påvirke selv: f.eks. biologisk mangfold i skolens nærmiljø, matavfall i kantina, eller en lokal art som er truet. Det knytter abstrakt globalt tema til lokal handling — som er nettopp det LK20 ber om i SAF-KM12.",
+};
+
+// Default response if no keyword matches
+const CHAT_DEFAULT_RESPONSE = "Jeg kan svare på spørsmål om planen din, LK20-mål, tverrfaglige koblinger og forslag til vurdering. (Demo: AI-svar er forhåndsskrevne i denne versjonen — i produktet vil dette være Claude API koblet på din aktive plan.)";
+
+// ===== TEMPLATES =====
+const TEMPLATES = [
+  { id: "t1", title: "Lyrikk og fortellertradisjon — Norsk 5.-7. trinn", subject: "NOR", weeks: "Uke 44-47", periods: 3 },
+  { id: "t2", title: "Bærekraft i nærmiljøet — Naturfag 6.-7. trinn", subject: "NAT", weeks: "Uke 41-44", periods: 4 },
+  { id: "t3", title: "Demokrati og medborgerskap — Samfunnsfag 6. trinn", subject: "SAF", weeks: "Uke 35-50", periods: 5 },
+  { id: "t4", title: "Mitt nærmiljø på engelsk — Engelsk 5. trinn", subject: "ENG", weeks: "Uke 36-39", periods: 2 },
+];
+
+const SCHOOL_PLANS = [
+  { id: "s1", title: "Norsk 6. trinn — Stine T.", subject: "NOR", meta: "Heggen skole · 2024/25" },
+  { id: "s2", title: "Tverrfaglig prosjekt: Bevegelse — Heidi & Ola", subject: null, meta: "Heggen skole · 2024/25" },
+  { id: "s3", title: "Engelsk 6. trinn — Anne K.", subject: "ENG", meta: "Heggen skole · 2024/25" },
+];
+
+// ===== STATE MANAGEMENT =====
+const STORAGE_KEY = "lk20demo:v2";  // bumpet etter refaktor til fagplaner-struktur
+let state;
+
+function defaultState() {
+  return {
+    view: "persona",
+    persona: null,
+    plan: null,
+    activeTab: "oversikt",   // 'oversikt' | 'NOR' | 'NAT' | ... | 'goals' | 'ukeplan'
+    drawer: { open: false, periodId: null },
+    aiPanel: {},          // { fieldKey: 'suggestion text or true' }
+    addedCross: [],       // goalIds added via cross panel (for visual feedback)
+    rpTab: "mine",
+    chatMessages: [],
+    chatInput: "",
+    wizardStep: 1,
+    wizardData: null,
+    goalSearchQuery: "",
+    showWarning: true,
+    ukeplanWeek: null,        // valgt uke i ukeplan-generator (default: gjeldende eller første)
+    ukeplanFormat: "teacher", // 'teacher' | 'print'
+  };
+}
+
+function loadState() {
+  try {
+    const s = JSON.parse(localStorage.getItem(STORAGE_KEY));
+    if (s && s.view) return Object.assign(defaultState(), s);
+  } catch {}
+  return defaultState();
+}
+
+function saveState() {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch {}
+}
+
+function setState(patch) {
+  Object.assign(state, patch);
+  saveState();
+  render();
+}
+
+function resetState() {
+  localStorage.removeItem(STORAGE_KEY);
+  state = defaultState();
+  render();
+}
+
+// ===== HELPERS =====
+function escapeHtml(s) {
+  return String(s || "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
+
+// Returns alle perioder på tvers av fagplaner som flat liste, med subject lagt på
+function allPeriods() {
+  if (!state.plan?.fagplaner) return [];
+  const out = [];
+  for (const sub of Object.keys(state.plan.fagplaner)) {
+    for (const p of (state.plan.fagplaner[sub].periods || [])) {
+      out.push({ ...p, subject: sub });
+    }
+  }
+  return out;
+}
+
+function periodById(id) {
+  for (const sub of Object.keys(state.plan?.fagplaner || {})) {
+    const p = state.plan.fagplaner[sub].periods?.find(x => x.id === id);
+    if (p) return Object.assign(p, { subject: sub });
+  }
+  return null;
+}
+
+function periodsForSubject(sub) {
+  return state.plan?.fagplaner?.[sub]?.periods || [];
+}
+
+// Hvilke perioder fra ANDRE fagplaner overlapper i tid med p?
+function parallelPeriods(p) {
+  const out = [];
+  for (const sub of Object.keys(state.plan?.fagplaner || {})) {
+    if (sub === p.subject) continue;
+    for (const other of periodsForSubject(sub)) {
+      if (weeksOverlap(p.fromWeek, p.toWeek, other.fromWeek, other.toWeek)) {
+        out.push({ ...other, subject: sub });
+      }
+    }
+  }
+  return out;
+}
+
+// Sjekker om to perioder overlapper i ukenummer (skoleår: uke 33 → uke 26)
+function weeksOverlap(a1, a2, b1, b2) {
+  const norm = (w) => (w >= 33 ? w - 33 : w + 19);  // 33→0, 34→1, ..., 1→20, 2→21, ..., 26→45
+  const a = [norm(a1), norm(a2)].sort((x,y) => x-y);
+  const b = [norm(b1), norm(b2)].sort((x,y) => x-y);
+  return a[0] <= b[1] && b[0] <= a[1];
+}
+
+function computeGoalStatus() {
+  // Map goalId -> 'grey'/'yellow'/'green' based on period assignment + status
+  if (!state.plan) return {};
+  const status = {};
+  for (const p of allPeriods()) {
+    for (const g of p.goals) {
+      const cur = status[g];
+      const periodStatus = p.status === "done" ? "green" : "yellow";
+      if (!cur || (cur === "yellow" && periodStatus === "green")) status[g] = periodStatus;
+    }
+  }
+  return status;
+}
+
+function countMissingGoals() {
+  const status = computeGoalStatus();
+  let total = 0, missing = 0;
+  for (const sub of state.plan?.subjects || []) {
+    for (const g of LK20[sub].goals) {
+      total++;
+      if (!status[g.id]) missing++;
+    }
+  }
+  return { total, missing, status };
+}
+
+// Per-fag teller — for å vise på fagplan-fanen
+function countMissingForSubject(sub) {
+  const status = computeGoalStatus();
+  let total = 0, missing = 0;
+  for (const g of LK20[sub].goals) {
+    total++;
+    if (!status[g.id]) missing++;
+  }
+  return { total, missing };
+}
+
+function showToast(text) {
+  const t = document.getElementById("toast");
+  t.textContent = text;
+  t.classList.add("show");
+  setTimeout(() => t.classList.remove("show"), 2200);
+}
+
+// ===== RENDER ROOT =====
+function render() {
+  const app = document.getElementById("app");
+  if (state.view === "persona") {
+    app.innerHTML = renderPersonaPicker();
+  } else if (state.view === "wizard") {
+    app.innerHTML = renderShell(renderWizard(), false);
+  } else {
+    app.innerHTML = renderShell(renderMain(), true);
+  }
+  renderDrawer();
+}
+
+// ===== PERSONA PICKER =====
+function renderPersonaPicker() {
+  return `
+    <div class="topbar">
+      <div class="topbar-left">
+        <span class="brand">LK20 Årsplanlegger</span>
+        <span class="brand-tag">DEMO</span>
+      </div>
+      <div class="topbar-right">
+        <span class="badge-standalone">✓ Ingen LMS · Ingen konto · GDPR-vennlig</span>
+      </div>
+    </div>
+    <div class="persona-page">
+      <h1>Hvem er du i dag?</h1>
+      <p class="lead">
+        Velg én av tre lærere for å se hvordan LK20 Årsplanlegger fungerer i praksis. Hver persona har sin egen forhåndsbygde plan — eller du kan starte fra et blankt ark.
+      </p>
+      <div class="persona-grid">
+        ${Object.entries(PERSONAS).map(([key, p]) => `
+          <div class="persona-card" data-action="pick-persona" data-persona="${key}">
+            <div class="avatar" style="background:${p.color}">${p.initial}</div>
+            <h3>${escapeHtml(p.name)}</h3>
+            <div class="role">${escapeHtml(p.role)}</div>
+            <p>${escapeHtml(p.description)}</p>
+            <div class="chips">
+              ${p.chips.map(c => `<span class="chip theme">${escapeHtml(c)}</span>`).join("")}
+            </div>
+            <div class="cta">${p.plan ? "Åpne planen" : "Start veiviseren"}</div>
+          </div>
+        `).join("")}
+      </div>
+      <div class="persona-footer">
+        <strong>Om denne demoen.</strong> Dette er en klikkbar prototype som kjører lokalt i nettleseren din.
+        Ingenting sendes ut, ingen konto kreves, og alt lagres i localStorage.
+        AI-svarene er forhåndsskrevne for å vise opplevelsen — i produktet vil dette være ekte AI-svar fra Claude.
+      </div>
+    </div>
+  `;
+}
+
+// ===== APP SHELL =====
+function renderShell(content, withResourcePanel) {
+  const persona = state.persona ? PERSONAS[state.persona] : null;
+  let tabs = '';
+  if (state.persona && state.plan) {
+    const subjects = state.plan.subjects || [];
+    const subjectTabs = subjects.map(s => `
+      <button class="tab subject-tab ${state.activeTab === s ? 'active' : ''}" data-action="set-tab" data-tab="${s}">
+        <span class="chip ${s}" style="margin-right:6px;">${s}</span>${LK20[s].name}
+      </button>`).join('');
+    tabs = `
+      <div class="tabs">
+        <button class="tab ${state.activeTab === 'oversikt' ? 'active' : ''}" data-action="set-tab" data-tab="oversikt">📅 Oversikt</button>
+        ${subjectTabs}
+        <button class="tab ${state.activeTab === 'goals' ? 'active' : ''}" data-action="set-tab" data-tab="goals">Målsporing</button>
+        <button class="tab ${state.activeTab === 'ukeplan' ? 'active' : ''}" data-action="set-tab" data-tab="ukeplan">Ukeplan</button>
+      </div>`;
+  }
+  return `
+    <div class="topbar">
+      <div class="topbar-left">
+        <span class="brand">LK20 Årsplanlegger</span>
+        <span class="brand-tag">DEMO</span>
+      </div>
+      <div class="topbar-right">
+        ${persona ? `<span class="topbar-info"><b>${escapeHtml(persona.name)}</b> · ${escapeHtml(persona.role)}</span>` : ''}
+        <span class="badge-standalone">✓ Ingen LMS · GDPR-vennlig</span>
+        <button class="topbar-btn" data-action="share">Del lenke</button>
+        <button class="topbar-btn danger" data-action="reset">↩ Bytt persona</button>
+      </div>
+    </div>
+    ${tabs}
+    <div class="layout ${withResourcePanel ? '' : 'no-rp'}">
+      <div class="main">${content}</div>
+      ${withResourcePanel ? renderResourcePanel() : ''}
+    </div>
+  `;
+}
+
+// ===== WIZARD =====
+function renderWizard() {
+  const step = state.wizardStep || 1;
+  const data = state.wizardData || {};
+  const stepLabels = ["Oppsett", "Fag og trinn", "Temaer", "LK20-mål"];
+
+  let body = "";
+  if (step === 1) body = renderWizardStep1(data);
+  else if (step === 2) body = renderWizardStep2(data);
+  else if (step === 3) body = renderWizardStep3(data);
+  else if (step === 4) body = renderWizardStep4(data);
+
+  return `
+    <div class="wizard">
+      <div class="wizard-header">
+        <h2>Sett opp din årsplan</h2>
+        <div class="step-info">Steg ${step} av 4 — ${stepLabels[step-1]}</div>
+      </div>
+      <div class="wizard-steps">
+        ${stepLabels.map((l, i) => `
+          <div class="wizard-step ${i+1 === step ? 'active' : i+1 < step ? 'done' : ''}">
+            <span class="step-num">Steg ${i+1}</span>${l}
+          </div>`).join('')}
+      </div>
+      <div class="wizard-body">${body}</div>
+      <div class="wizard-footer">
+        <button class="btn-ghost btn ${step === 1 ? '' : ''}" ${step === 1 ? 'disabled' : ''} data-action="wizard-back">← Tilbake</button>
+        <button class="btn" data-action="wizard-next">${step === 4 ? 'Fullfør' : 'Neste →'}</button>
+      </div>
+    </div>
+  `;
+}
+
+function renderWizardStep1(data) {
+  return `
+    <h3>La oss starte med det grunnleggende</h3>
+    <p class="help">Disse opplysningene brukes til å lage en personlig plan. Ingenting deles ut.</p>
+    <div class="field">
+      <label>Ditt navn</label>
+      <input type="text" id="wiz-teacher" value="${escapeHtml(data.teacher || '')}" placeholder="F.eks. Eldar Nilsen">
+    </div>
+    <div class="field-row">
+      <div class="field">
+        <label>Skole</label>
+        <input type="text" id="wiz-school" value="${escapeHtml(data.school || '')}" placeholder="F.eks. Bjørndal skole">
+      </div>
+      <div class="field">
+        <label>Skoleår</label>
+        <input type="text" id="wiz-year" value="${escapeHtml(data.year || '2025/26')}">
+      </div>
+    </div>
+  `;
+}
+
+function renderWizardStep2(data) {
+  const subjects = data.subjects || [];
+  return `
+    <h3>Hvilke fag og hvilket trinn planlegger du for?</h3>
+    <p class="help">Dette styrer hvilke LK20-mål som vises gjennom hele verktøyet. Du kan endre senere.</p>
+    <div class="field">
+      <label>Trinn</label>
+      <select id="wiz-grade">
+        <option value="5." ${data.grade === '5.' ? 'selected' : ''}>5. trinn</option>
+        <option value="6." ${data.grade === '6.' ? 'selected' : ''}>6. trinn</option>
+        <option value="7." ${data.grade === '7.' ? 'selected' : ''}>7. trinn</option>
+      </select>
+    </div>
+    <div class="field">
+      <label>Fag (du kan velge flere)</label>
+      <div class="subject-grid">
+        ${Object.entries(LK20).map(([key, sub]) => `
+          <div class="subject-card ${key} ${subjects.includes(key) ? 'selected' : ''}" data-action="toggle-subject" data-subject="${key}">
+            <div class="check">${subjects.includes(key) ? '✓' : ''}</div>
+            <div>
+              <div class="name">${sub.name}</div>
+              <div class="meta">${sub.goals.length} kompetansemål · ${sub.code}</div>
+            </div>
+          </div>
+        `).join('')}
+      </div>
+    </div>
+  `;
+}
+
+function renderWizardStep3(data) {
+  const temas = data.temas || [];
+  return `
+    <h3>Hvilke temaer vil du jobbe med i år?</h3>
+    <p class="help">Legg til så mange du vil — du kan endre, fjerne og legge til flere senere. AI bruker temabeskrivelsen din til å foreslå mer presis hjelp på neste steg.</p>
+    <div id="wiz-temas">
+      ${temas.map((t, i) => `
+        <div class="tema-card">
+          <button class="remove" data-action="remove-tema" data-i="${i}">✕</button>
+          <div class="field">
+            <label>Tittel</label>
+            <input type="text" data-tema-field="title" data-i="${i}" value="${escapeHtml(t.title)}" placeholder="F.eks. Vannets kretsløp">
+          </div>
+          <div class="field">
+            <label>Beskrivelse — hva tenker du om dette temaet?</label>
+            <textarea data-tema-field="desc" data-i="${i}" rows="2" placeholder="Skriv kort om hva du ønsker å gjøre. AI bruker dette i forslagene sine.">${escapeHtml(t.desc)}</textarea>
+          </div>
+          <div class="field-row">
+            <div class="field">
+              <label>Fra uke</label>
+              <input type="number" data-tema-field="fromWeek" data-i="${i}" value="${t.fromWeek}">
+            </div>
+            <div class="field">
+              <label>Til uke</label>
+              <input type="number" data-tema-field="toWeek" data-i="${i}" value="${t.toWeek}">
+            </div>
+          </div>
+        </div>
+      `).join('')}
+    </div>
+    <button class="add-tema-btn" data-action="add-tema">+ Legg til tema</button>
+  `;
+}
+
+function renderWizardStep4(data) {
+  const subjects = data.subjects || [];
+  const temas = data.temas || [];
+  return `
+    <h3>Forslag til kompetansemål</h3>
+    <p class="help">Basert på fagene og temaene du la inn, foreslår AI relevante kompetansemål. Klikk for å bekrefte eller fjerne.</p>
+    <div class="demo-note">
+      ✦ I produktet vil AI lese temabeskrivelsen din og bruke den til å foreslå mer presise mål. I demoen viser vi alle målene for de valgte fagene — du kan klikke for å bekrefte eller hoppe over.
+    </div>
+    ${subjects.map(s => {
+      const sub = LK20[s];
+      return `
+        <h4 style="color:var(--primary); margin: 18px 0 8px; display:flex; align-items:center; gap:8px;">
+          <span class="chip ${s}">${sub.name}</span>
+          <span class="muted small">${sub.goals.length} mål — alle vil bli tilgjengelig i planen din</span>
+        </h4>
+      `;
+    }).join('')}
+    <p class="help mt-3">Du kan velge spesifikke mål per periode senere — i denne demoen aktiverer vi alle for de valgte fagene. Trykk «Fullfør» for å åpne årsplanen din.</p>
+  `;
+}
+
+// ===== MAIN VIEW (router) =====
+function renderMain() {
+  if (state.activeTab === "goals") return renderGoalTracker();
+  if (state.activeTab === "ukeplan") return renderUkeplan();
+  if (state.activeTab === "oversikt") return renderOversikt();
+  // Else: per-fag fagplan
+  if (state.plan?.subjects?.includes(state.activeTab)) return renderFagplan(state.activeTab);
+  // Fallback
+  return renderOversikt();
+}
+
+// ===== OVERSIKT — kalender på tvers av fagplaner =====
+// Skoleåret går uke 33 → uke 26. Vi bygger en enkel rutenettkalender.
+function schoolYearWeeks() {
+  // 33-52 i fjor + 1-26 i år. Returner som [{w:33}, {w:34}, ...]
+  const out = [];
+  for (let w = 33; w <= 52; w++) out.push(w);
+  for (let w = 1; w <= 26; w++) out.push(w);
+  return out;
+}
+function weekIndex(w) {
+  return w >= 33 ? w - 33 : w - 33 + 52;  // 33→0, 34→1, ..., 52→19, 1→20, 2→21, ..., 26→45
+}
+
+function renderOversikt() {
+  const { missing, total } = countMissingGoals();
+  const showWarn = state.showWarning && missing >= 5;
+  const weeks = schoolYearWeeks();
+  const subjects = state.plan.subjects || [];
+
+  // Bygg en rad per fag, med blokker for hver periode
+  const rows = subjects.map(sub => {
+    const periods = periodsForSubject(sub);
+    const blocks = periods.map(p => {
+      const startCol = weekIndex(p.fromWeek) + 2;  // +2 for å hoppe over fag-label-kolonnen
+      const endCol = weekIndex(p.toWeek) + 3;
+      const statusClass = p.status === 'done' ? 'done' : p.status === 'active' ? 'active' : 'planned';
+      return `
+        <div class="cal-block ${sub} ${statusClass}" style="grid-column: ${startCol} / ${endCol};"
+             data-action="open-period" data-period-id="${p.id}"
+             title="${escapeHtml(p.title)} (Uke ${p.fromWeek}–${p.toWeek})">
+          <div class="cal-block-title">${escapeHtml(p.title)}</div>
+          <div class="cal-block-weeks">U${p.fromWeek}–${p.toWeek}</div>
+        </div>`;
+    }).join('');
+    return `
+      <div class="cal-row-label"><span class="chip ${sub}">${sub}</span> ${LK20[sub].name}</div>
+      <div class="cal-row" style="grid-template-columns: repeat(${weeks.length}, minmax(28px, 1fr));">
+        ${blocks}
+      </div>
+    `;
+  }).join('');
+
+  // Header med uker
+  const headerCells = weeks.map(w => {
+    const isYearChange = w === 1;
+    return `<div class="cal-week-cell ${isYearChange ? 'year-change' : ''}">${w}</div>`;
+  }).join('');
+
+  return `
+    <div class="toolbar">
+      <div>
+        <h2>Oversikt — alle fagplaner</h2>
+        <div class="meta">${escapeHtml(state.plan.teacher)} · ${escapeHtml(state.plan.grade)} trinn · ${state.plan.year} · ${escapeHtml(state.plan.school)}</div>
+      </div>
+      <div class="row-flex">
+        <button class="btn-ghost btn" data-action="set-tab" data-tab="ukeplan">Generer ukeplan →</button>
+      </div>
+    </div>
+
+    ${showWarn ? `
+      <div class="warning-banner">
+        <div class="ico">⚠️</div>
+        <div class="body">
+          <div class="title">Du har ${missing} kompetansemål som ikke er dekket ennå (på tvers av alle fag)</div>
+          <div class="desc">Sjekk målsporingen for å se hvilke. Du kan også åpne et fag-fane og legge til perioder direkte.</div>
+        </div>
+        <button class="btn" data-action="set-tab" data-tab="goals">Vis målsporing</button>
+        <button class="btn-ghost btn btn-sm" data-action="dismiss-warning">Skjul</button>
+      </div>` : ''}
+
+    <div class="cal-wrap">
+      <div class="cal-grid" style="grid-template-columns: 180px 1fr;">
+        <div class="cal-corner"></div>
+        <div class="cal-week-row" style="grid-template-columns: repeat(${weeks.length}, minmax(28px, 1fr));">
+          ${headerCells}
+        </div>
+        ${rows}
+      </div>
+    </div>
+
+    <div class="legend mt-3" style="justify-content:center;">
+      <span class="item"><span class="cal-legend done"></span>Fullført</span>
+      <span class="item"><span class="cal-legend active"></span>Aktiv</span>
+      <span class="item"><span class="cal-legend planned"></span>Planlagt</span>
+    </div>
+
+    <div class="mt-3 small muted" style="text-align:center;">
+      Klikk en blokk for å åpne periode-detaljer. Når blokker overlapper i tid kan AI foreslå tverrfaglige koblinger.
+    </div>
+  `;
+}
+
+// ===== FAGPLAN — én visning per fag =====
+function renderFagplan(sub) {
+  const subInfo = LK20[sub];
+  const periods = periodsForSubject(sub);
+  const { missing, total } = countMissingForSubject(sub);
+  const pct = total > 0 ? Math.round((total - missing) / total * 100) : 0;
+  const showWarn = state.showWarning && missing >= 3;
+
+  // Finn parallelle perioder fra ANDRE fag — for å vise på fagplan-fanen
+  const otherSubjects = (state.plan.subjects || []).filter(s => s !== sub);
+
+  return `
+    <div class="toolbar">
+      <div>
+        <h2><span class="chip ${sub}" style="margin-right:8px;">${sub}</span>${escapeHtml(subInfo.name)} — ${escapeHtml(state.plan.grade)} trinn</h2>
+        <div class="meta">${periods.length} perioder · ${total - missing}/${total} mål dekket (${pct}%)</div>
+      </div>
+      <div class="row-flex">
+        <button class="btn" data-action="add-period" data-subject="${sub}">+ Ny periode</button>
+      </div>
+    </div>
+
+    ${showWarn ? `
+      <div class="warning-banner">
+        <div class="ico">⚠️</div>
+        <div class="body">
+          <div class="title">${missing} mål i ${escapeHtml(subInfo.name)} mangler dekning</div>
+          <div class="desc">Klikk «+ Ny periode» eller åpne en eksisterende periode for å legge til mål.</div>
+        </div>
+      </div>` : ''}
+
+    <div class="plan-table">
+      <div class="plan-row header">
+        <div>Uker</div>
+        <div>Tema</div>
+        <div>${sub}-kompetansemål</div>
+        <div>Vurdering</div>
+        <div>Status</div>
+        <div></div>
+      </div>
+      ${periods.length === 0 ? `<div style="padding:32px; text-align:center;" class="muted">Ingen perioder ennå. Klikk «+ Ny periode» for å begynne.</div>` : ''}
+      ${periods.map(p => {
+        const goalChips = p.goals.slice(0, 4).map(gid => {
+          const gsub = subjectOfGoal(gid);
+          return `<span class="chip ${gsub}">${gid}</span>`;
+        }).join('');
+        const more = p.goals.length > 4 ? `<span class="chip theme">+${p.goals.length - 4}</span>` : '';
+        const themeTag = p.crossTheme ? `<div class="theme-tag">↳ ${escapeHtml(p.crossTheme)}</div>` : '';
+        const vurd = p.vurdering ? p.vurdering.split('.')[0] + '.' : '<span class="muted">— ikke planlagt</span>';
+        const statusClass = p.status === 'done' ? 'done' : p.status === 'active' ? 'active' : 'planned';
+        const statusLabel = p.status === 'done' ? 'Fullført' : p.status === 'active' ? 'Aktiv' : 'Planlagt';
+        // Vis parallelle perioder fra andre fagplaner i samme uker
+        const peers = parallelPeriods({ ...p, subject: sub });
+        const peerTag = peers.length > 0 ? `<div class="parallel-tag">⇄ Parallelt: ${peers.map(pp => `<span class="chip ${pp.subject}">${escapeHtml(pp.title)}</span>`).join(' ')}</div>` : '';
+        return `
+          <div class="plan-row" data-action="open-period" data-period-id="${p.id}">
+            <div class="uker">Uke ${p.fromWeek}–${p.toWeek}</div>
+            <div>
+              <div class="tema-title">${escapeHtml(p.title)}</div>
+              ${themeTag}
+              ${peerTag}
+            </div>
+            <div><div class="goals">${goalChips}${more}</div></div>
+            <div><div class="vurdering-text">${vurd}</div></div>
+            <div><span class="status-pill ${statusClass}">${statusLabel}</span></div>
+            <div class="arrow">›</div>
+          </div>
+        `;
+      }).join('')}
+    </div>
+
+    <div class="mt-4 small muted" style="text-align:center;">
+      Klikk på en periode for å planlegge i detalj. ⇄ markerer perioder som ligger parallelt i andre fag.
+    </div>
+  `;
+}
+
+// ===== UKEPLAN-GENERATOR =====
+function renderUkeplan() {
+  const subjects = state.plan.subjects || [];
+  // Default valgt uke: første aktive periode eller første "planned"
+  let week = state.ukeplanWeek;
+  if (!week) {
+    const active = allPeriods().find(p => p.status === 'active');
+    week = active ? active.fromWeek : (allPeriods()[0]?.fromWeek || 34);
+  }
+  const fmt = state.ukeplanFormat || 'teacher';
+  const weeks = schoolYearWeeks();
+
+  // Finn aktive perioder for valgt uke per fag
+  const periodsThisWeek = subjects.map(sub => {
+    const ps = periodsForSubject(sub).filter(p => weeksOverlap(p.fromWeek, p.toWeek, week, week));
+    return { subject: sub, periods: ps };
+  });
+
+  const formatTabs = `
+    <div class="format-tabs">
+      <button class="format-tab ${fmt === 'teacher' ? 'active' : ''}" data-action="set-ukeplan-format" data-fmt="teacher">📋 Lærer-arbeidsvisning</button>
+      <button class="format-tab ${fmt === 'print' ? 'active' : ''}" data-action="set-ukeplan-format" data-fmt="print">🏠 Utskrift til hjem</button>
+    </div>`;
+
+  const weekPicker = `
+    <select class="week-picker" data-action="set-ukeplan-week">
+      ${weeks.map(w => `<option value="${w}" ${w === week ? 'selected' : ''}>Uke ${w}</option>`).join('')}
+    </select>`;
+
+  if (fmt === 'print') {
+    // Utskriftsvisning — pen, fagseksjoner, klar for utskrift
+    const subjectSections = periodsThisWeek.map(({ subject, periods }) => {
+      if (periods.length === 0) return `
+        <div class="ukeplan-print-subject empty">
+          <h4><span class="chip ${subject}">${subject}</span> ${LK20[subject].name}</h4>
+          <p class="muted">Ingen aktivitet planlagt denne uka.</p>
+        </div>`;
+      return periods.map(p => `
+        <div class="ukeplan-print-subject">
+          <h4><span class="chip ${subject}">${subject}</span> ${LK20[subject].name}</h4>
+          <div class="ukeplan-print-tema">${escapeHtml(p.title)}</div>
+          ${p.delmal ? `<div class="ukeplan-print-mal"><b>Hva skal vi lære:</b> ${escapeHtml(p.delmal.split('\n').filter(l => l.trim()).slice(0, 3).join(' '))}</div>` : ''}
+          ${p.innhold ? `<div class="ukeplan-print-innhold"><b>Hva vi gjør:</b> ${escapeHtml(p.innhold.split('.')[0] + '.')}</div>` : ''}
+          ${p.vurdering ? `<div class="ukeplan-print-vurd"><b>Vurdering:</b> ${escapeHtml(p.vurdering.split('.')[0] + '.')}</div>` : ''}
+        </div>`).join('');
+    }).join('');
+
+    return `
+      <div class="toolbar">
+        <div><h2>Ukeplan</h2><div class="meta">For ${escapeHtml(state.plan.teacher)}s ${escapeHtml(state.plan.grade)} trinn</div></div>
+        <div class="row-flex">${weekPicker} <button class="btn-ghost btn" onclick="window.print()">Skriv ut</button></div>
+      </div>
+      ${formatTabs}
+      <div class="ukeplan-print">
+        <div class="ukeplan-print-header">
+          <h1>Ukeplan — Uke ${week}</h1>
+          <div>${escapeHtml(state.plan.teacher)} · ${escapeHtml(state.plan.grade)} trinn · ${escapeHtml(state.plan.school)}</div>
+        </div>
+        ${subjectSections}
+        <div class="ukeplan-print-footer">Generert fra årsplanen i LK20 Årsplanlegger.</div>
+      </div>
+    `;
+  }
+
+  // Lærer-arbeidsvisning
+  const rows = periodsThisWeek.map(({ subject, periods }) => {
+    if (periods.length === 0) {
+      return `<tr><td><span class="chip ${subject}">${subject}</span> ${LK20[subject].name}</td><td colspan="4" class="muted">— ingen periode aktiv denne uka</td></tr>`;
+    }
+    return periods.map(p => `
+      <tr>
+        <td><span class="chip ${subject}">${subject}</span> ${LK20[subject].name}</td>
+        <td>
+          <b>${escapeHtml(p.title)}</b>
+          <div class="muted small">U${p.fromWeek}–${p.toWeek}</div>
+        </td>
+        <td>${p.goals.map(g => `<span class="chip ${subjectOfGoal(g)}" style="margin:1px;">${g}</span>`).join('')}</td>
+        <td>${p.delmal ? escapeHtml(p.delmal.length > 100 ? p.delmal.slice(0, 100) + '…' : p.delmal) : '<span class="muted small">— mangler</span>'}</td>
+        <td><span class="status-pill ${p.status === 'done' ? 'done' : p.status === 'active' ? 'active' : 'planned'}">${p.status === 'done' ? 'Fullført' : p.status === 'active' ? 'Aktiv' : 'Planlagt'}</span> <button class="btn-link" data-action="open-period" data-period-id="${p.id}">Åpne</button></td>
+      </tr>`).join('');
+  }).join('');
+
+  return `
+    <div class="toolbar">
+      <div><h2>Ukeplan — arbeidsvisning</h2><div class="meta">Hva skjer i hvert fag for valgt uke</div></div>
+      <div class="row-flex">${weekPicker}</div>
+    </div>
+    ${formatTabs}
+    <div class="ukeplan-table-wrap">
+      <table class="ukeplan-table">
+        <thead><tr><th>Fag</th><th>Tema</th><th>Mål</th><th>Delmål</th><th>Status</th></tr></thead>
+        <tbody>${rows || '<tr><td colspan="5" class="muted">Ingen perioder planlagt denne uka.</td></tr>'}</tbody>
+      </table>
+    </div>
+    <div class="mt-3 small muted" style="text-align:center;">
+      Bytt til «Utskrift til hjem» for en pen versjon du kan skrive ut og dele med foreldre/elever.
+    </div>
+  `;
+}
+
+// ===== MÅLSPORING =====
+function renderGoalTracker() {
+  const { missing, total, status } = countMissingGoals();
+  const greenCount = Object.values(status).filter(s => s === "green").length;
+  const yellowCount = Object.values(status).filter(s => s === "yellow").length;
+
+  return `
+    <div class="toolbar">
+      <div>
+        <h2>Målsporing</h2>
+        <div class="meta">${greenCount} fullført · ${yellowCount} planlagt · ${missing} ikke berørt · ${total} totalt</div>
+      </div>
+      <div class="legend">
+        <span class="item"><span class="legend-dot"></span>Ikke berørt</span>
+        <span class="item"><span class="legend-dot yellow"></span>Planlagt</span>
+        <span class="item"><span class="legend-dot green"></span>Oppnådd</span>
+      </div>
+    </div>
+
+    ${missing >= 5 ? `
+      <div class="warning-banner">
+        <div class="ico">⚠️</div>
+        <div class="body">
+          <div class="title">${missing} mål mangler dekning i årsplanen din</div>
+          <div class="desc">Det er fortsatt tid til å koble dem til en kommende periode. Klikk på et grått mål nedenfor for å se hvor du kan plassere det.</div>
+        </div>
+      </div>` : ''}
+
+    ${state.plan.subjects.map(sub => renderGoalSection(sub, status)).join('')}
+  `;
+}
+
+function renderGoalSection(sub, status) {
+  const subInfo = LK20[sub];
+  const goals = subInfo.goals;
+  const dotCounts = { grey: 0, yellow: 0, green: 0 };
+  for (const g of goals) dotCounts[status[g.id] || 'grey']++;
+
+  return `
+    <div class="goal-section">
+      <h3><span class="chip ${sub}">${subInfo.name}</span> ${goals.length} kompetansemål etter 7. trinn</h3>
+      <div class="stat-row">
+        <span><b>${dotCounts.green}</b> oppnådd</span>
+        <span><b>${dotCounts.yellow}</b> planlagt</span>
+        <span><b>${dotCounts.grey}</b> ikke berørt</span>
+      </div>
+      <div class="goal-grid">
+        ${goals.map(g => {
+          const stat = status[g.id] || 'grey';
+          const periods = allPeriods().filter(p => p.goals.includes(g.id)).map(p => `Uke ${p.fromWeek}-${p.toWeek}`);
+          return `
+            <div class="goal-card" data-action="cycle-goal-status" data-goal="${g.id}">
+              <div class="goal-dot ${stat === 'grey' ? '' : stat}"></div>
+              <div class="goal-text">
+                <div><span class="id">${g.id}</span></div>
+                <div class="label">${escapeHtml(g.text.length > 90 ? g.text.slice(0, 90) + '…' : g.text)}</div>
+                ${periods.length ? `<div class="periods">→ ${periods.join(', ')}</div>` : ''}
+              </div>
+            </div>`;
+        }).join('')}
+      </div>
+    </div>
+  `;
+}
+
+// ===== RESOURCE PANEL =====
+function renderResourcePanel() {
+  const tabs = [
+    { id: "mine", label: "Mine planer" },
+    { id: "school", label: "Skolens planer" },
+    { id: "templates", label: "Maler" },
+    { id: "chat", label: "✦ AI" },
+  ];
+  return `
+    <aside class="resource-panel">
+      <div class="rp-tabs">
+        ${tabs.map(t => `<button class="rp-tab ${state.rpTab === t.id ? 'active' : ''}" data-action="set-rp-tab" data-tab="${t.id}">${t.label}</button>`).join('')}
+      </div>
+      ${state.rpTab === 'chat' ? renderChat() : `<div class="rp-content">${renderRpContent()}</div>`}
+    </aside>
+  `;
+}
+
+function renderRpContent() {
+  if (state.rpTab === "mine") {
+    return `
+      <div class="small muted mt-2" style="margin-bottom:10px;">Egne planer fra tidligere år</div>
+      <div class="rp-list">
+        <div class="rp-card">
+          <div class="title">Norsk + Samfunnsfag — 5. trinn</div>
+          <div class="meta">Fjorårets plan · 2024/25</div>
+        </div>
+        <div class="rp-card">
+          <div class="title">Lesing for 4. trinn</div>
+          <div class="meta">Eldre · 2023/24</div>
+        </div>
+      </div>
+      <div class="demo-note mt-3">I produktet vises alle dine egne planer her, søkbare og filtrerbare.</div>
+    `;
+  }
+  if (state.rpTab === "school") {
+    return `
+      <div class="small muted mt-2" style="margin-bottom:10px;">Delte planer fra kolleger på skolen</div>
+      <div class="rp-list">
+        ${SCHOOL_PLANS.map(p => `
+          <div class="rp-card">
+            <div class="title">${escapeHtml(p.title)}</div>
+            <div class="meta">${escapeHtml(p.meta)}</div>
+          </div>
+        `).join('')}
+      </div>
+    `;
+  }
+  if (state.rpTab === "templates") {
+    return `
+      <div class="small muted mt-2" style="margin-bottom:10px;">Ferdige LK20-baserte maler</div>
+      <div class="rp-list">
+        ${TEMPLATES.map(t => `
+          <div class="rp-card">
+            <div class="title">${escapeHtml(t.title)}</div>
+            <div class="meta"><span class="chip ${t.subject}" style="margin-right:6px;">${LK20[t.subject].name}</span> ${escapeHtml(t.weeks)} · ${t.periods} perioder</div>
+          </div>
+        `).join('')}
+      </div>
+    `;
+  }
+  return '';
+}
+
+function renderChat() {
+  const messages = state.chatMessages || [];
+  const greet = messages.length === 0 ? `
+    <div class="chat-bubble ai">Hei ${escapeHtml((state.plan?.teacher || '').split(' ')[0])}! Jeg har lest hele årsplanen din og kan hjelpe deg med mål, vurdering, tverrfaglige koblinger og innholdsforslag. Hva tenker du på?</div>
+  ` : '';
+  return `
+    <div class="chat">
+      <div class="chat-messages" id="chat-msgs">
+        ${greet}
+        ${messages.map(m => `<div class="chat-bubble ${m.role}">${escapeHtml(m.text)}</div>`).join('')}
+      </div>
+      ${messages.length === 0 ? `
+        <div class="chat-suggestions">
+          <div class="label">Eksempelspørsmål:</div>
+          ${CHAT_SUGGESTIONS.default.map(s => `<button class="chat-suggestion" data-action="chat-suggest" data-text="${escapeHtml(s)}">${escapeHtml(s)}</button>`).join('')}
+        </div>` : ''}
+      <div class="chat-input-row">
+        <input type="text" id="chat-input" placeholder="Spør AI om planen din…" value="${escapeHtml(state.chatInput || '')}">
+        <button class="btn btn-sm" data-action="chat-send">Send</button>
+      </div>
+    </div>
+  `;
+}
+
+// ===== DRAWER (period detail) =====
+function renderDrawer() {
+  const scrim = document.getElementById("scrim");
+  const drawer = document.getElementById("drawer");
+  if (!state.drawer.open) {
+    scrim.classList.remove("open");
+    drawer.classList.remove("open");
+    return;
+  }
+  const p = periodById(state.drawer.periodId);
+  if (!p) return;
+
+  scrim.classList.add("open");
+  drawer.classList.add("open");
+  drawer.innerHTML = renderDrawerContent(p);
+}
+
+function renderDrawerContent(p) {
+  const sub = p.subject;
+  const crossKey = `${state.persona}:${p.id}`;
+  const crossSugg = CROSS_SUGGESTIONS[crossKey] || [];
+  const aiKey = (field) => `${state.persona}:${p.id}:${field}`;
+  const aiOpen = (field) => state.aiPanel[aiKey(field)];
+
+  const fieldHtml = (field, label, value, multiline = true) => {
+    const aiText = aiOpen(field);
+    const suggestion = AI_SUGGESTIONS[aiKey(field)] || AI_SUGGESTIONS[`${state.persona}:default:${field}`];
+    return `
+      <div class="field-with-ai">
+        <label>
+          ${escapeHtml(label)}
+          ${suggestion ? `<button class="btn-ai" data-action="ai-suggest" data-field="${field}">✦ Hjelp meg</button>` : ''}
+        </label>
+        ${multiline
+          ? `<textarea data-field="${field}" rows="${field === 'innhold' ? 5 : 3}">${escapeHtml(value)}</textarea>`
+          : `<input type="text" data-field="${field}" value="${escapeHtml(value)}">`}
+        ${aiText && suggestion ? `
+          <div class="ai-suggestion">
+            <div class="ai-label">✦ AI foreslår</div>
+            <div class="ai-text">${escapeHtml(suggestion)}</div>
+            <div class="ai-actions">
+              <button class="btn btn-sm" data-action="ai-apply" data-field="${field}">Bruk forslaget</button>
+              <button class="btn-ghost btn btn-sm" data-action="ai-dismiss" data-field="${field}">Avvis</button>
+            </div>
+          </div>
+        ` : ''}
+      </div>
+    `;
+  };
+
+  const goalsHtml = renderGoalSelector(p);
+
+  // Tverrfaglige forslag — peker til EKSISTERENDE parallelle perioder i andre fag
+  const crossPanelHtml = crossSugg.length > 0 ? `
+    <div class="cross-panel">
+      <div class="cross-panel-header">
+        <h4>✦ Tverrfaglige koblinger fra AI</h4>
+        <span class="badge">UNIK</span>
+      </div>
+      <p class="desc">AI har sjekket de andre fagplanene dine. Disse periodene ligger parallelt i tid og kan kobles ved å legge til mål på den ene siden — så slipper elevene å gjøre samme arbeid to ganger.</p>
+      <div class="cross-suggestions">
+        ${crossSugg.map(s => {
+          // Hvis peerPeriodId, finn perioden i en annen fagplan
+          if (s.peerPeriodId) {
+            const peer = periodById(s.peerPeriodId);
+            if (!peer) return '';
+            const peerSub = peer.subject;
+            const goalLabels = (s.addToPeer || []).map(gid => {
+              const goal = getGoal(gid);
+              return goal ? `<span class="chip ${subjectOfGoal(gid)}" title="${escapeHtml(goal.text)}">${gid}</span>` : '';
+            }).join(' ');
+            const allAdded = (s.addToPeer || []).every(gid => peer.goals.includes(gid));
+            return `
+              <div class="cross-suggestion peer-suggestion">
+                <div class="peer-header">
+                  <span class="chip ${peerSub}">${peerSub}</span>
+                  <span class="peer-arrow">⇄</span>
+                  <b>${escapeHtml(peer.title)}</b>
+                  <span class="muted small">Uke ${peer.fromWeek}–${peer.toWeek}</span>
+                </div>
+                <div class="reason">
+                  <div class="why">${escapeHtml(s.reason)}</div>
+                  <div class="peer-action">
+                    AI foreslår å legge til ${goalLabels} til <b>${escapeHtml(peer.title)}</b>
+                  </div>
+                </div>
+                <button class="add-btn ${allAdded ? 'added' : ''}" data-action="${allAdded ? 'noop' : 'add-goals-to-peer'}" data-peer-id="${s.peerPeriodId}" data-goals="${(s.addToPeer || []).join(',')}">
+                  ${allAdded ? '✓ Koblet' : 'Koble'}
+                </button>
+              </div>`;
+          }
+          // Fallback for marius-style hint (foreslår nytt fag)
+          const goalLabels = (s.addToPeer || []).map(gid => {
+            const goal = getGoal(gid);
+            return goal ? `<span class="chip ${subjectOfGoal(gid)}">${gid}</span>` : '';
+          }).join(' ');
+          return `
+            <div class="cross-suggestion">
+              <div class="peer-header">
+                <span class="chip ${s.suggestedNewSubject}">${s.suggestedNewSubject}</span>
+                <b class="muted">${LK20[s.suggestedNewSubject]?.name || ''}</b>
+                <span class="muted small">— ikke i din plan</span>
+              </div>
+              <div class="reason">
+                <div class="why">${escapeHtml(s.reason)}</div>
+                <div class="peer-action">Foreslåtte mål: ${goalLabels}</div>
+              </div>
+              <button class="add-btn" disabled>Krever annet fag</button>
+            </div>`;
+        }).join('')}
+      </div>
+    </div>` : '';
+
+  return `
+    <div class="drawer-header">
+      <div>
+        <h2><span class="chip ${sub}" style="margin-right:8px; vertical-align:middle;">${sub}</span>${escapeHtml(p.title)}</h2>
+        <div class="uker-info">${LK20[sub].name} · Uke ${p.fromWeek}–${p.toWeek}${p.crossTheme ? ' · ' + escapeHtml(p.crossTheme) : ''}</div>
+      </div>
+      <button class="drawer-close" data-action="close-drawer">×</button>
+    </div>
+    <div class="drawer-body">
+      <div class="field-with-ai">
+        <label>Tittel på perioden</label>
+        <input type="text" data-field="title" value="${escapeHtml(p.title)}">
+      </div>
+
+      <div class="field-row">
+        <div class="field">
+          <label>Fra uke</label>
+          <input type="number" data-field="fromWeek" value="${p.fromWeek}">
+        </div>
+        <div class="field">
+          <label>Til uke</label>
+          <input type="number" data-field="toWeek" value="${p.toWeek}">
+        </div>
+      </div>
+
+      <div class="field">
+        <label>Tverrfaglig tema</label>
+        <select data-field="crossTheme">
+          <option value="" ${!p.crossTheme ? 'selected' : ''}>Ingen</option>
+          <option value="Bærekraftig utvikling" ${p.crossTheme === 'Bærekraftig utvikling' ? 'selected' : ''}>Bærekraftig utvikling</option>
+          <option value="Demokrati og medborgerskap" ${p.crossTheme === 'Demokrati og medborgerskap' ? 'selected' : ''}>Demokrati og medborgerskap</option>
+          <option value="Folkehelse og livsmestring" ${p.crossTheme === 'Folkehelse og livsmestring' ? 'selected' : ''}>Folkehelse og livsmestring</option>
+        </select>
+      </div>
+
+      <div class="field-with-ai">
+        <label>LK20-kompetansemål</label>
+        ${goalsHtml}
+      </div>
+
+      ${crossPanelHtml}
+
+      ${fieldHtml('delmal', 'Delmål — hva skal elevene kunne etter perioden?', p.delmal)}
+      ${fieldHtml('innhold', 'Innhold, arbeidsmåter og ressurser', p.innhold)}
+      ${fieldHtml('vurdering', 'Vurdering — underveis og slutt', p.vurdering)}
+
+      <div class="field">
+        <label>Status</label>
+        <select data-field="status">
+          <option value="planned" ${p.status === 'planned' ? 'selected' : ''}>Planlagt</option>
+          <option value="active" ${p.status === 'active' ? 'selected' : ''}>Aktiv</option>
+          <option value="done" ${p.status === 'done' ? 'selected' : ''}>Fullført</option>
+        </select>
+      </div>
+
+      <div class="row-flex" style="justify-content:space-between; margin-top:24px; padding-top:14px; border-top:1px solid var(--border);">
+        <button class="btn-ghost btn" data-action="close-drawer">Lukk</button>
+        <button class="btn" data-action="save-period">Lagre endringer</button>
+      </div>
+    </div>
+  `;
+}
+
+function renderGoalSelector(p) {
+  // Goal-velgeren viser primært mål fra periodens eget fag, men beholder også alle valgte
+  // mål (også de som er kommet inn via kobling fra parallell periode).
+  const sub = p.subject;
+  const ownGoals = LK20[sub].goals;
+  const q = (state.goalSearchQuery || '').toLowerCase();
+  const filtered = q
+    ? ownGoals.filter(g => g.id.toLowerCase().includes(q) || g.text.toLowerCase().includes(q))
+    : ownGoals.filter(g => !p.goals.includes(g.id)).slice(0, 8);
+
+  return `
+    <div class="selected-goals">
+      ${p.goals.length === 0 ? '<span class="muted small">Ingen mål valgt — søk og legg til under</span>' : ''}
+      ${p.goals.map(gid => {
+        const gsub = subjectOfGoal(gid);
+        const g = getGoal(gid);
+        if (!g) return '';
+        return `<span class="selected-goal ${gsub}" title="${escapeHtml(g.text)}">
+          ${gid}
+          <button class="x" data-action="remove-goal" data-goal="${gid}">×</button>
+        </span>`;
+      }).join('')}
+    </div>
+    <input type="text" class="goal-search" placeholder="Søk i ${sub}-mål (ID eller tekst)…" id="goal-search-input" value="${escapeHtml(state.goalSearchQuery || '')}">
+    <div class="goal-list">
+      ${filtered.length === 0 ? '<div style="padding:14px;" class="muted small">Ingen flere mål funnet.</div>' : filtered.map(g => `
+        <div class="goal-item ${p.goals.includes(g.id) ? 'checked' : ''}" data-action="toggle-period-goal" data-goal="${g.id}">
+          <input type="checkbox" ${p.goals.includes(g.id) ? 'checked' : ''} readonly>
+          <div>
+            <span class="chip ${subjectOfGoal(g.id)}" style="margin-right:6px;">${g.id}</span>
+            ${escapeHtml(g.text.length > 100 ? g.text.slice(0, 100) + '…' : g.text)}
+          </div>
+        </div>
+      `).join('')}
+    </div>
+  `;
+}
+
+// ===== EVENT HANDLING =====
+document.addEventListener('click', (e) => {
+  const target = e.target.closest('[data-action]');
+  if (!target) return;
+  const action = target.dataset.action;
+  const ds = target.dataset;
+
+  if (action === 'pick-persona') {
+    const key = ds.persona;
+    const p = PERSONAS[key];
+    if (p.plan) {
+      setState({ view: 'main', persona: key, plan: JSON.parse(JSON.stringify(p.plan)), activeTab: 'oversikt', drawer: { open: false }, aiPanel: {}, addedCross: [], chatMessages: [], showWarning: true, ukeplanWeek: null, ukeplanFormat: 'teacher' });
+    } else {
+      // wizard — pre-seed med to eksempel-temaer så det er noe å se i steg 3 og 4
+      const seedTemas = [
+        { title: 'Vannets kretsløp', desc: 'Praktiske forsøk og feltarbeid ved en lokal bekk. Elevene undersøker fordamping, kondensering og nedbør.', fromWeek: 34, toWeek: 37 },
+        { title: 'Min familie og min historie', desc: 'Elevene intervjuer en eldre slektning og lager en presentasjon om familiens historie.', fromWeek: 38, toWeek: 41 }
+      ];
+      setState({ view: 'wizard', persona: key, wizardStep: 1, wizardData: { ...p.wizardSeed, subjects: ['NAT', 'SAF'], temas: seedTemas } });
+    }
+    return;
+  }
+
+  if (action === 'reset') {
+    if (!confirm('Bytt persona? Endringer du har gjort i denne demoen blir nullstilt.')) return;
+    resetState();
+    return;
+  }
+
+  if (action === 'share') {
+    const fakeUrl = `https://lk20.app/p/${(state.persona || 'demo')}-${Math.random().toString(36).slice(2,10)}`;
+    navigator.clipboard?.writeText(fakeUrl);
+    showToast('Lenke kopiert: ' + fakeUrl);
+    return;
+  }
+
+  if (action === 'set-tab') {
+    setState({ activeTab: ds.tab });
+    return;
+  }
+
+  if (action === 'set-rp-tab') {
+    setState({ rpTab: ds.tab });
+    return;
+  }
+
+  if (action === 'dismiss-warning') {
+    setState({ showWarning: false });
+    return;
+  }
+
+  // ===== Wizard =====
+  if (action === 'wizard-back') {
+    syncWizardInputs();
+    setState({ wizardStep: Math.max(1, state.wizardStep - 1) });
+    return;
+  }
+
+  if (action === 'wizard-next') {
+    syncWizardInputs();
+    if (state.wizardStep < 4) {
+      setState({ wizardStep: state.wizardStep + 1 });
+    } else {
+      finishWizard();
+    }
+    return;
+  }
+
+  if (action === 'toggle-subject') {
+    syncWizardInputs();
+    const subjects = state.wizardData.subjects || [];
+    const i = subjects.indexOf(ds.subject);
+    if (i >= 0) subjects.splice(i, 1); else subjects.push(ds.subject);
+    setState({ wizardData: { ...state.wizardData, subjects } });
+    return;
+  }
+
+  if (action === 'add-tema') {
+    syncWizardInputs();
+    const temas = state.wizardData.temas || [];
+    const lastTo = temas.length ? temas[temas.length - 1].toWeek : 33;
+    temas.push({ title: '', desc: '', fromWeek: lastTo + 1, toWeek: lastTo + 4 });
+    setState({ wizardData: { ...state.wizardData, temas } });
+    return;
+  }
+
+  if (action === 'remove-tema') {
+    syncWizardInputs();
+    const temas = state.wizardData.temas || [];
+    temas.splice(parseInt(ds.i), 1);
+    setState({ wizardData: { ...state.wizardData, temas } });
+    return;
+  }
+
+  // ===== Drawer =====
+  if (action === 'open-period') {
+    setState({ drawer: { open: true, periodId: ds.periodId }, aiPanel: {}, addedCross: [] });
+    return;
+  }
+
+  if (action === 'close-drawer') {
+    syncDrawerInputs();
+    setState({ drawer: { open: false } });
+    return;
+  }
+
+  if (action === 'save-period') {
+    syncDrawerInputs();
+    setState({ drawer: { open: false } });
+    showToast('Endringer lagret');
+    return;
+  }
+
+  if (action === 'ai-suggest') {
+    syncDrawerInputs();
+    const p = periodById(state.drawer.periodId);
+    const key = `${state.persona}:${p.id}:${ds.field}`;
+    setState({ aiPanel: { ...state.aiPanel, [key]: true } });
+    return;
+  }
+
+  if (action === 'ai-apply') {
+    const p = periodById(state.drawer.periodId);
+    const key = `${state.persona}:${p.id}:${ds.field}`;
+    const sugg = AI_SUGGESTIONS[key] || AI_SUGGESTIONS[`${state.persona}:default:${ds.field}`];
+    if (sugg) {
+      p[ds.field] = sugg;
+      delete state.aiPanel[key];
+      saveState();
+      render();
+      showToast('Forslag limt inn — du kan redigere det videre');
+    }
+    return;
+  }
+
+  if (action === 'ai-dismiss') {
+    const p = periodById(state.drawer.periodId);
+    const key = `${state.persona}:${p.id}:${ds.field}`;
+    delete state.aiPanel[key];
+    setState({});
+    return;
+  }
+
+  if (action === 'add-goals-to-peer') {
+    // Legg foreslåtte mål til den parallelle perioden i et annet fag
+    syncDrawerInputs();
+    const peer = periodById(ds.peerId);
+    if (!peer) return;
+    const goals = (ds.goals || '').split(',').filter(Boolean);
+    let added = 0;
+    for (const g of goals) {
+      if (!peer.goals.includes(g)) { peer.goals.push(g); added++; }
+    }
+    saveState();
+    render();
+    showToast(added > 0 ? `${added} mål lagt til «${peer.title}»` : 'Mål var allerede koblet');
+    return;
+  }
+
+  if (action === 'add-period') {
+    // Legg til en tom periode i en fagplan og åpne drawer
+    syncDrawerInputs();
+    const sub = ds.subject;
+    const fp = state.plan.fagplaner[sub];
+    if (!fp) return;
+    const existing = fp.periods.length;
+    const lastTo = existing ? fp.periods[existing-1].toWeek : 33;
+    const newId = `${sub}-p${existing + 1}`;
+    fp.periods.push({
+      id: newId, fromWeek: lastTo + 1, toWeek: lastTo + 4,
+      title: 'Ny periode', crossTheme: null, goals: [],
+      delmal: '', innhold: '', vurdering: '', status: 'planned'
+    });
+    setState({ drawer: { open: true, periodId: newId }, aiPanel: {} });
+    return;
+  }
+
+  if (action === 'set-ukeplan-format') {
+    setState({ ukeplanFormat: ds.fmt });
+    return;
+  }
+
+  if (action === 'toggle-period-goal') {
+    syncDrawerInputs();
+    const p = periodById(state.drawer.periodId);
+    const i = p.goals.indexOf(ds.goal);
+    if (i >= 0) p.goals.splice(i, 1); else p.goals.push(ds.goal);
+    saveState();
+    render();
+    return;
+  }
+
+  if (action === 'remove-goal') {
+    syncDrawerInputs();
+    const p = periodById(state.drawer.periodId);
+    const i = p.goals.indexOf(ds.goal);
+    if (i >= 0) p.goals.splice(i, 1);
+    saveState();
+    render();
+    return;
+  }
+
+  if (action === 'cycle-goal-status') {
+    // Cycle status på alle perioder som har dette målet (på tvers av fagplaner)
+    const periods = allPeriods().filter(per => per.goals.includes(ds.goal));
+    if (periods.length === 0) {
+      showToast('Dette målet er ikke knyttet til noen periode ennå');
+      return;
+    }
+    // Hent referanse til det faktiske periode-objektet (allPeriods returnerer kopier)
+    for (const pp of periods) {
+      const real = periodById(pp.id);
+      if (real) real.status = real.status === 'planned' ? 'active' : real.status === 'active' ? 'done' : 'planned';
+    }
+    saveState(); render();
+    return;
+  }
+
+  if (action === 'chat-suggest') {
+    sendChat(ds.text);
+    return;
+  }
+
+  if (action === 'chat-send') {
+    const inp = document.getElementById('chat-input');
+    const text = (inp?.value || '').trim();
+    if (text) sendChat(text);
+    return;
+  }
+
+  if (action === 'noop') return;
+});
+
+// Enter key in chat
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') {
+    if (e.target?.id === 'chat-input') {
+      e.preventDefault();
+      const text = e.target.value.trim();
+      if (text) sendChat(text);
+    } else if (e.target?.id === 'goal-search-input') {
+      e.preventDefault();
+    }
+  }
+});
+
+// Change handler for selects (ukeplan week picker)
+document.addEventListener('change', (e) => {
+  const target = e.target;
+  if (target?.classList?.contains('week-picker')) {
+    setState({ ukeplanWeek: parseInt(target.value) });
+  }
+});
+
+// Live search in goal list
+document.addEventListener('input', (e) => {
+  if (e.target?.id === 'goal-search-input') {
+    state.goalSearchQuery = e.target.value;
+    saveState();
+    // Re-render only the drawer to keep input focus
+    renderDrawer();
+    // Restore focus + cursor
+    const inp = document.getElementById('goal-search-input');
+    if (inp) { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); }
+  }
+  if (e.target?.id === 'chat-input') {
+    state.chatInput = e.target.value;
+  }
+});
+
+// ===== Wizard input syncing =====
+function syncWizardInputs() {
+  if (state.view !== 'wizard') return;
+  const data = { ...state.wizardData };
+  const t = document.getElementById('wiz-teacher'); if (t) data.teacher = t.value;
+  const s = document.getElementById('wiz-school'); if (s) data.school = s.value;
+  const y = document.getElementById('wiz-year'); if (y) data.year = y.value;
+  const g = document.getElementById('wiz-grade'); if (g) data.grade = g.value;
+  // Temas
+  if (data.temas) {
+    document.querySelectorAll('[data-tema-field]').forEach(el => {
+      const i = parseInt(el.dataset.i);
+      const f = el.dataset.temaField;
+      if (data.temas[i]) {
+        if (f === 'fromWeek' || f === 'toWeek') data.temas[i][f] = parseInt(el.value) || 0;
+        else data.temas[i][f] = el.value;
+      }
+    });
+  }
+  state.wizardData = data;
+}
+
+function finishWizard() {
+  const w = state.wizardData;
+  const subjects = w.subjects && w.subjects.length ? w.subjects : ['NOR'];
+
+  // Bygg én fagplan per valgt fag. Distribuer wizard-temaer til primærfaget basert på
+  // tema-rekkefølgen — i praksis: alle temaer går til første fag for enkelhet i demoen.
+  // Brukeren kan flytte/legge til perioder per fag etter veiviseren.
+  const fagplaner = {};
+  for (const sub of subjects) {
+    fagplaner[sub] = { periods: [] };
+  }
+
+  // Distribuer temaer rundt — vi prøver å spre dem så hvert fag får minst én periode
+  (w.temas || []).forEach((t, i) => {
+    const sub = subjects[i % subjects.length];
+    const idx = fagplaner[sub].periods.length + 1;
+    fagplaner[sub].periods.push({
+      id: `${sub}-p${idx}`,
+      fromWeek: t.fromWeek, toWeek: t.toWeek,
+      title: t.title || `Tema ${i+1}`,
+      crossTheme: null, goals: [],
+      delmal: '', innhold: t.desc || '', vurdering: '',
+      status: 'planned'
+    });
+  });
+
+  const plan = {
+    teacher: w.teacher || 'Ny lærer',
+    school: w.school || 'Skole',
+    year: w.year || '2025/26',
+    grade: w.grade || '5.',
+    subjects,
+    fagplaner
+  };
+  setState({ view: 'main', plan, activeTab: 'oversikt', drawer: { open: false }, aiPanel: {}, addedCross: [], showWarning: true, ukeplanWeek: null, ukeplanFormat: 'teacher' });
+}
+
+// ===== Drawer input syncing =====
+function syncDrawerInputs() {
+  if (!state.drawer.open) return;
+  const p = periodById(state.drawer.periodId);
+  if (!p) return;
+  document.querySelectorAll('#drawer [data-field]').forEach(el => {
+    const f = el.dataset.field;
+    if (f === 'fromWeek' || f === 'toWeek') p[f] = parseInt(el.value) || 0;
+    else if (f === 'crossTheme') p[f] = el.value || null;
+    else p[f] = el.value;
+  });
+  saveState();
+}
+
+// ===== Chat send =====
+function sendChat(text) {
+  state.chatMessages.push({ role: 'user', text });
+  state.chatInput = '';
+  // Find a matching scripted response
+  const lc = text.toLowerCase();
+  let resp = null;
+  for (const key of Object.keys(CHAT_RESPONSES)) {
+    if (lc.includes(key)) { resp = CHAT_RESPONSES[key]; break; }
+  }
+  if (!resp) resp = CHAT_DEFAULT_RESPONSE;
+  setTimeout(() => {
+    state.chatMessages.push({ role: 'ai', text: resp });
+    saveState();
+    render();
+    setTimeout(() => {
+      const m = document.getElementById('chat-msgs');
+      if (m) m.scrollTop = m.scrollHeight;
+    }, 50);
+  }, 350);
+  saveState();
+  render();
+}
+
+// Close drawer on scrim click
+document.getElementById('scrim').addEventListener('click', () => {
+  syncDrawerInputs();
+  setState({ drawer: { open: false } });
+});
+
+// Escape to close
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && state.drawer.open) {
+    syncDrawerInputs();
+    setState({ drawer: { open: false } });
+  }
+});
+
+// ===== INITIALIZE =====
+state = loadState();
+render();
+</script>
+</body>
+</html>
